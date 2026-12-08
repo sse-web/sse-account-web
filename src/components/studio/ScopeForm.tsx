@@ -871,10 +871,7 @@ export function ScopeForm({ editSlug }: { editSlug?: string }) {
                   rows={6}
                   value={customBulkText}
                   onChange={(e) => setCustomBulkText(e.target.value)}
-                  placeholder={"GET /api/vault/items
-POST /api/vault/items
-PATCH https://sse-vault.vercel.app/api/items
-DELETE /api/vault/items"}
+                  placeholder={"GET /api/vault/items\nPOST /api/vault/items\nPATCH https://sse-vault.vercel.app/api/items\nDELETE /api/vault/items"}
                   className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-3.5 py-3 font-mono text-xs text-white placeholder:text-slate-600"
                 />
 
