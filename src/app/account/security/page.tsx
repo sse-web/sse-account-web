@@ -925,7 +925,7 @@ function SecurityPageInner() {
               type="checkbox"
               checked={revokeOthers}
               onChange={(e) => setRevokeOthers(e.target.checked)}
-              className="h-4 w-4 accent-indigo-500"
+              className="h-4 w-4 shrink-0 accent-indigo-500"
             />
             Sign out all other devices after changing password
           </label>

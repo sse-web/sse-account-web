@@ -227,7 +227,7 @@ export default function StudioOverviewPage() {
             </h2>
             <p className="text-xs leading-relaxed text-slate-400">
               Add official SSE websites, pin up to 6 apps in the App Launcher,
-              and list every extra website automatically on `/account/apps`.
+              and list every extra website publicly on `/apps`.
             </p>
           </div>
           <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400">

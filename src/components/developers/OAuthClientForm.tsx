@@ -422,7 +422,7 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
               type="checkbox"
               checked={skipConsent}
               onChange={(e) => setSkipConsent(e.target.checked)}
-              className="h-4 w-4 accent-indigo-500"
+              className="h-4 w-4 shrink-0 accent-indigo-500"
             />
             Trusted First-Party {SITE_SETTINGS.brandPrefix} Website (skip consent
             screen &amp; show Official 1st-Party badge)
