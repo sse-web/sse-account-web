@@ -203,18 +203,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ]
       : []),
     {
-      href: "/studio/svgs",
-      label: "SVG Studio",
-      icon: Sparkles,
-      exact: false,
-    },
-    {
-      href: "/studio/apps",
-      label: "Apps Studio",
-      icon: LayoutGrid,
-      exact: false,
-    },
-    {
       href: "/scopes",
       label: "Scopes Reference",
       icon: BookOpen,
@@ -250,6 +238,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           },
         ]
       : []),
+    {
+      href: "/studio/svgs",
+      label: "SVG Studio",
+      icon: Sparkles,
+      exact: false,
+    },
+    {
+      href: "/studio/apps",
+      label: "Apps Studio",
+      icon: LayoutGrid,
+      exact: false,
+    },
     {
       href: "/scopes",
       label: "Scopes Reference",
