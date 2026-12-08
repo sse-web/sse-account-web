@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
-import { SVG_PAGE_TARGETS, type SvgPageTarget } from "@/lib/svgs";
+import { SVG_PAGE_TARGETS, type SvgPageTarget } from "@/lib/svg-constants";
 
 export function ExcludePagesCombobox({
   value,

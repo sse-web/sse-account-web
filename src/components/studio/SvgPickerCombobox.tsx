@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, ChevronDown, Search, Sparkles } from "lucide-react";
 import { ScopeIcon } from "@/components/ScopeIcon";
 import { BadgeIcon } from "@/components/BadgeIcon";
-import type { SvgAssetDefinition, SvgPageTarget } from "@/lib/svgs";
+import type { SvgAssetDefinition, SvgPageTarget } from "@/lib/svg-constants";
 
 interface SvgPickerComboboxProps {
   page: SvgPageTarget;

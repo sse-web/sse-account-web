@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { ExcludePagesCombobox } from "@/components/studio/ExcludePagesCombobox";
 import { useSvgRegistry } from "@/components/SvgRegistryProvider";
-import type { SvgAssetDefinition, SvgPageTarget } from "@/lib/svgs";
+import type { SvgAssetDefinition, SvgPageTarget } from "@/lib/svg-constants";
 
 export function SvgForm({ editSlug }: { editSlug?: string }) {
   const router = useRouter();
