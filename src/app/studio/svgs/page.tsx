@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
 import { useSvgRegistry } from "@/components/SvgRegistryProvider";
-import { SVG_PAGE_TARGETS, type SvgAssetDefinition } from "@/lib/svgs";
+import { SVG_PAGE_TARGETS, type SvgAssetDefinition } from "@/lib/svg-constants";
 
 export default function SvgStudioListPage() {
   const { refresh } = useSvgRegistry();

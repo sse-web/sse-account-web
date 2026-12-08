@@ -7,7 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import type { SvgAssetDefinition } from "@/lib/svgs";
+import type { SvgAssetDefinition } from "@/lib/svg-constants";
 
 interface SvgRegistryContextValue {
   svgs: SvgAssetDefinition[];

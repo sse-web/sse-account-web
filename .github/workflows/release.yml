@@ -1,10 +1,6 @@
 name: Auto Release from Changelog
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "CHANGELOG.md"
   workflow_dispatch:
 
 permissions:
