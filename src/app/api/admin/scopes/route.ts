@@ -35,7 +35,7 @@ const createScopeSchema = z.object({
     .min(4, "Consent screen description is required.")
     .max(260),
   category: categoryEnum.default("apps"),
-  icon: z.string().trim().max(40).default("shield-check"),
+  icon: z.string().trim().max(72).default("shield-check"),
   color: z
     .string()
     .trim()
@@ -54,7 +54,7 @@ const patchScopeSchema = z.object({
   title: z.string().trim().min(2).max(80).optional(),
   description: z.string().trim().min(4).max(260).optional(),
   category: categoryEnum.optional(),
-  icon: z.string().trim().max(40).optional(),
+  icon: z.string().trim().max(72).optional(),
   color: z
     .string()
     .trim()

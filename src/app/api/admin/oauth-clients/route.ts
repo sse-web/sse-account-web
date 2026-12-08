@@ -17,7 +17,6 @@ const createClientSchema = z.object({
   uri: z.string().url().optional().or(z.literal("")),
   icon: z.string().url().optional().or(z.literal("")),
   description: z.string().trim().max(240).optional().or(z.literal("")),
-  show_in_launcher: z.boolean().optional(),
 });
 
 const patchClientSchema = z.object({
@@ -29,7 +28,6 @@ const patchClientSchema = z.object({
   uri: z.string().url().optional().or(z.literal("")),
   icon: z.string().url().optional().or(z.literal("")),
   description: z.string().trim().max(240).optional().or(z.literal("")),
-  show_in_launcher: z.boolean().optional(),
   rotate_secret: z.boolean().optional(),
   revoke_all_consents: z.boolean().optional(),
 });
@@ -85,7 +83,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const { name, redirect_uris, scopes, skip_consent, public_client, uri, icon, description, show_in_launcher } =
+  const { name, redirect_uris, scopes, skip_consent, public_client, uri, icon, description } =
     parsed.data;
 
   const hdrs = await headers();
@@ -128,8 +126,6 @@ export async function POST(req: Request) {
         {
           $set: {
             description: description ? description.trim() : null,
-            showInLauncher:
-              show_in_launcher !== undefined ? show_in_launcher : Boolean(skip_consent),
             updatedAt: new Date(),
           },
         }
@@ -175,7 +171,6 @@ export async function PATCH(req: Request) {
     uri,
     icon,
     description,
-    show_in_launcher,
     rotate_secret,
     revoke_all_consents,
   } = parsed.data;
@@ -208,7 +203,6 @@ export async function PATCH(req: Request) {
   if (uri !== undefined) updates.uri = uri || null;
   if (icon !== undefined) updates.icon = icon || null;
   if (description !== undefined) updates.description = description.trim() || null;
-  if (show_in_launcher !== undefined) updates.showInLauncher = show_in_launcher;
 
   let newSecret: string | null = null;
   if (rotate_secret) {

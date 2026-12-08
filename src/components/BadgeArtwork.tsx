@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { BadgeTier } from "@/lib/badges";
+import { useSvgRegistry } from "@/components/SvgRegistryProvider";
 
 export interface BadgeArtworkProps {
   slug?: string;
@@ -234,6 +235,8 @@ export function BadgeArtwork({
   className = "",
 }: BadgeArtworkProps) {
   const uid = React.useId().replace(/:/g, "");
+  const { svgMap } = useSvgRegistry();
+  const customSvg = icon ? svgMap[icon] : undefined;
   const [c1, c2, c3] = getGradientPalette(icon, color, slug);
   const tierMeta = TIER_STYLES[tier];
 
@@ -255,6 +258,18 @@ export function BadgeArtwork({
           className="h-full w-full rounded-full object-cover"
           loading="lazy"
         />
+      ) : customSvg?.svg ? (
+        <div
+          className="flex h-full w-full items-center justify-center overflow-hidden rounded-full p-[18%] text-white"
+          style={{
+            background: `radial-gradient(circle at 35% 22%, ${c1}, ${c2} 58%, ${c3})`,
+          }}
+        >
+          <span
+            className="inline-flex h-full w-full items-center justify-center [&>svg]:h-full [&>svg]:w-full"
+            dangerouslySetInnerHTML={{ __html: customSvg.svg }}
+          />
+        </div>
       ) : (
         <svg viewBox="0 0 100 100" className="h-full w-full overflow-hidden rounded-full">
           <defs>

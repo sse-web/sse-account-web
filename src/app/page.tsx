@@ -9,6 +9,7 @@ import { getAuthCollections } from "@/lib/mongodb";
 import { getSseEcosystemApps } from "@/lib/ecosystem-apps";
 import { SITE_SETTINGS } from "@/lib/site-settings";
 import { HomeHeroActions } from "@/components/HomeHeroActions";
+import { ScopeIcon } from "@/components/ScopeIcon";
 
 export const dynamic = "force-dynamic";
 
@@ -152,7 +153,11 @@ export default async function HomePage() {
                         color: app.accent,
                       }}
                     >
-                      {app.name.slice(0, 2).toUpperCase()}
+                      {app.svgSlug ? (
+                        <ScopeIcon icon={app.svgSlug} className="h-4 w-4" />
+                      ) : (
+                        app.name.slice(0, 2).toUpperCase()
+                      )}
                     </div>
                   )}
                   <div className="min-w-0">

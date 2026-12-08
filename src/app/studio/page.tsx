@@ -7,7 +7,9 @@ import {
   Award,
   BookOpen,
   Code2,
+  LayoutGrid,
   SlidersHorizontal,
+  Sparkles,
   Tag,
 } from "lucide-react";
 
@@ -16,6 +18,8 @@ export default function StudioOverviewPage() {
   const [badgeCount, setBadgeCount] = useState<number | null>(null);
   const [scopeCount, setScopeCount] = useState<number | null>(null);
   const [activeScopeCount, setActiveScopeCount] = useState<number>(0);
+  const [svgCount, setSvgCount] = useState<number | null>(null);
+  const [appCount, setAppCount] = useState<number | null>(null);
 
   useEffect(() => {
     fetch("/api/admin/roles", { cache: "no-store", credentials: "include" })
@@ -44,54 +48,84 @@ export default function StudioOverviewPage() {
         }
       })
       .catch(() => {});
+
+    fetch("/api/admin/svgs", { cache: "no-store", credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.svgs)) setSvgCount(d.svgs.length);
+      })
+      .catch(() => {});
+
+    fetch("/api/admin/studio-apps", { cache: "no-store", credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.apps)) setAppCount(d.apps.length);
+      })
+      .catch(() => {});
   }, []);
 
   return (
     <div className="space-y-6">
       {/* Live Studio Counters */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-5">
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-300">
             <Tag className="h-3.5 w-3.5" />
-            Roles &amp; RBAC
+            Roles
           </div>
           <div className="mt-2 text-2xl font-black text-white">
             {roleCount === null ? "—" : roleCount}
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            System &amp; custom ecosystem roles
-          </p>
+          <p className="mt-1 text-[11px] text-slate-400">System &amp; custom RBAC</p>
         </div>
 
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-violet-300">
             <Award className="h-3.5 w-3.5" />
-            Profile Badges
+            Badges
           </div>
           <div className="mt-2 text-2xl font-black text-white">
             {badgeCount === null ? "—" : badgeCount}
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Auto-earned &amp; admin-awarded achievements
-          </p>
+          <p className="mt-1 text-[11px] text-slate-400">Profile achievements</p>
         </div>
 
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
             <SlidersHorizontal className="h-3.5 w-3.5" />
-            OAuth Scopes
+            Scopes
           </div>
           <div className="mt-2 text-2xl font-black text-white">
             {scopeCount === null ? "—" : scopeCount}
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            {activeScopeCount} active across OIDC &amp; consent screens
-          </p>
+          <p className="mt-1 text-[11px] text-slate-400">{activeScopeCount} active</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+            <Sparkles className="h-3.5 w-3.5" />
+            SVGs
+          </div>
+          <div className="mt-2 text-2xl font-black text-white">
+            {svgCount === null ? "—" : svgCount}
+          </div>
+          <p className="mt-1 text-[11px] text-slate-400">Database icon assets</p>
+        </div>
+
+        <div className="col-span-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:col-span-1">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Apps
+          </div>
+          <div className="mt-2 text-2xl font-black text-white">
+            {appCount === null ? "—" : appCount}
+          </div>
+          <p className="mt-1 text-[11px] text-slate-400">Launcher &amp; directory</p>
         </div>
       </div>
 
       {/* Studio Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Link
           href="/studio/roles"
           className="group flex flex-col justify-between rounded-3xl border border-slate-800 bg-slate-900/70 p-6 transition hover:border-amber-500/60"
@@ -126,7 +160,7 @@ export default function StudioOverviewPage() {
               Badges Studio
             </h2>
             <p className="text-xs leading-relaxed text-slate-400">
-              Design GitHub/Discord-style achievement badges, custom artwork,
+              Design GitHub/Discord-style achievement badges, custom SVG icons,
               rarities, and tiers displayed on `/u/[username]` cards.
             </p>
           </div>
@@ -154,6 +188,50 @@ export default function StudioOverviewPage() {
           </div>
           <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400">
             Open Scope Studio
+            <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+          </div>
+        </Link>
+
+        <Link
+          href="/studio/svgs"
+          className="group flex flex-col justify-between rounded-3xl border border-slate-800 bg-slate-900/70 p-6 transition hover:border-cyan-500/60"
+        >
+          <div className="space-y-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-400">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <h2 className="text-base font-extrabold text-white group-hover:text-cyan-300">
+              SVG Studio
+            </h2>
+            <p className="text-xs leading-relaxed text-slate-400">
+              Upload or paste sanitized SVG icons into MongoDB with page
+              exclusions and instant search across Scopes, Badges, and Apps.
+            </p>
+          </div>
+          <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400">
+            Open SVG Studio
+            <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+          </div>
+        </Link>
+
+        <Link
+          href="/studio/apps"
+          className="group flex flex-col justify-between rounded-3xl border border-slate-800 bg-slate-900/70 p-6 transition hover:border-indigo-500/60"
+        >
+          <div className="space-y-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400">
+              <LayoutGrid className="h-5 w-5" />
+            </div>
+            <h2 className="text-base font-extrabold text-white group-hover:text-indigo-300">
+              Apps Studio
+            </h2>
+            <p className="text-xs leading-relaxed text-slate-400">
+              Add official SSE websites, pin up to 6 apps in the App Launcher,
+              and list every extra website automatically on `/account/apps`.
+            </p>
+          </div>
+          <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400">
+            Open Apps Studio
             <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
           </div>
         </Link>

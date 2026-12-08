@@ -3,37 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Bot,
+  ArrowRight,
   ExternalLink,
-  Globe,
-  KeyRound,
   LayoutGrid,
-  QrCode,
-  ShieldCheck,
-  ShoppingBag,
-  Trophy,
 } from "lucide-react";
 import { SITE_SETTINGS } from "@/lib/site-settings";
-import type { EcosystemIconKind, SseEcosystemApp } from "@/lib/ecosystem-apps";
-
-function getIconComponent(kind: EcosystemIconKind) {
-  switch (kind) {
-    case "vault":
-      return KeyRound;
-    case "tournament":
-      return Trophy;
-    case "nexus":
-      return Bot;
-    case "store":
-      return ShoppingBag;
-    default:
-      return Globe;
-  }
-}
+import { ScopeIcon } from "@/components/ScopeIcon";
+import type { SseEcosystemApp } from "@/lib/ecosystem-apps";
 
 export function AppLauncher({ align = "right" }: { align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
-  const [apps, setApps] = useState<SseEcosystemApp[]>([]);
+  const [launcherApps, setLauncherApps] = useState<SseEcosystemApp[]>([]);
+  const [totalApps, setTotalApps] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -41,10 +22,24 @@ export function AppLauncher({ align = "right" }: { align?: "left" | "right" }) {
     try {
       const res = await fetch("/api/apps", { cache: "no-store" });
       if (res.ok) {
-        const j = (await res.json()) as { apps?: SseEcosystemApp[] };
-        if (Array.isArray(j.apps)) {
-          setApps(j.apps);
-        }
+        const j = (await res.json()) as {
+          apps?: SseEcosystemApp[];
+          launcherApps?: SseEcosystemApp[];
+          totalApps?: number;
+        };
+        const pinned = Array.isArray(j.launcherApps)
+          ? j.launcherApps.slice(0, 6)
+          : Array.isArray(j.apps)
+            ? j.apps.slice(0, 6)
+            : [];
+        setLauncherApps(pinned);
+        setTotalApps(
+          typeof j.totalApps === "number"
+            ? j.totalApps
+            : Array.isArray(j.apps)
+              ? j.apps.length
+              : pinned.length
+        );
       }
     } catch {
       /* ignore transient errors */
@@ -110,39 +105,15 @@ export function AppLauncher({ align = "right" }: { align?: "left" | "right" }) {
                 {SITE_SETTINGS.brandPrefix} Ecosystem
               </span>
               <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[9px] font-bold text-indigo-300">
-                SSO Ready
+                {launcherApps.length}/6 Pinned
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              {/* Built-in SSE Accounts */}
-              <Link href="/account" onClick={() => setOpen(false)}>
-                <div className="flex flex-col items-start gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 text-left transition hover:border-indigo-500/60 hover:bg-slate-900">
-                  <div className="flex w-full items-center justify-between">
-                    <span
-                      className="flex h-8 w-8 items-center justify-center rounded-lg"
-                      style={{ backgroundColor: "#22c55e22", color: "#22c55e" }}
-                    >
-                      <ShieldCheck className="h-4 w-4" />
-                    </span>
-                  </div>
-                  <div className="w-full min-w-0">
-                    <div className="truncate text-xs font-bold text-white">
-                      {SITE_SETTINGS.siteName}
-                    </div>
-                    <div className="truncate text-[10px] text-slate-400">
-                      Identity &amp; 2FA
-                    </div>
-                  </div>
-                </div>
-              </Link>
-
-              {/* Dynamically Discovered First-Party SSE OAuth Apps */}
-              {apps.map((app) => {
-                const Icon = getIconComponent(app.iconKind);
-                return (
+            {launcherApps.length > 0 ? (
+              <div className="grid grid-cols-2 gap-2">
+                {launcherApps.slice(0, 6).map((app) => (
                   <a
-                    key={app.clientId}
+                    key={app.slug}
                     href={app.href}
                     target="_blank"
                     rel="noreferrer"
@@ -165,7 +136,10 @@ export function AppLauncher({ align = "right" }: { align?: "left" | "right" }) {
                               color: app.accent,
                             }}
                           >
-                            <Icon className="h-4 w-4" />
+                            <ScopeIcon
+                              icon={app.svgSlug || "globe"}
+                              className="h-4 w-4"
+                            />
                           </span>
                         )}
                         <ExternalLink className="h-3 w-3 text-slate-500" />
@@ -180,39 +154,32 @@ export function AppLauncher({ align = "right" }: { align?: "left" | "right" }) {
                       </div>
                     </div>
                   </a>
-                );
-              })}
-
-              {/* Built-in Device Login */}
-              <Link href="/device" onClick={() => setOpen(false)}>
-                <div className="flex flex-col items-start gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 text-left transition hover:border-indigo-500/60 hover:bg-slate-900">
-                  <div className="flex w-full items-center justify-between">
-                    <span
-                      className="flex h-8 w-8 items-center justify-center rounded-lg"
-                      style={{ backgroundColor: "#0ea5e922", color: "#0ea5e9" }}
-                    >
-                      <QrCode className="h-4 w-4" />
-                    </span>
-                  </div>
-                  <div className="w-full min-w-0">
-                    <div className="truncate text-xs font-bold text-white">
-                      Device Login
-                    </div>
-                    <div className="truncate text-[10px] text-slate-400">
-                      QR / 6-Char Code
-                    </div>
-                  </div>
+                ))}
+              </div>
+            ) : (
+              loaded && (
+                <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 px-3 py-3 text-[11px] text-slate-400">
+                  Add up to 6 featured websites in{" "}
+                  <strong className="text-slate-200">Studio → Apps</strong> to
+                  show them here.
                 </div>
+              )
+            )}
+
+            {/* More Apps Redirect -> /account/apps */}
+            <div className="mt-2.5 border-t border-slate-800/80 pt-2.5">
+              <Link
+                href="/account/apps"
+                onClick={() => setOpen(false)}
+                className="flex w-full items-center justify-between rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-3 py-2 text-xs font-bold text-indigo-300 transition hover:bg-indigo-500/20 hover:text-white"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  More Apps{totalApps > 6 ? ` (${totalApps})` : ""}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-
-            {loaded && apps.length === 0 && (
-              <div className="mt-2 rounded-xl border border-slate-800/80 bg-slate-950/60 px-2.5 py-2 text-[10px] text-slate-400">
-                Trusted 1st-Party OAuth apps registered in{" "}
-                <strong className="text-slate-200">Developers → OAuth</strong>{" "}
-                appear here automatically.
-              </div>
-            )}
           </div>
         </>
       )}

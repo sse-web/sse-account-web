@@ -12,7 +12,7 @@ import {
   Save,
 } from "lucide-react";
 import { BadgeArtwork } from "@/components/BadgeArtwork";
-import { BadgeIcon } from "@/components/BadgeIcon";
+import { SvgPickerCombobox } from "@/components/studio/SvgPickerCombobox";
 import { ColorPickerField } from "@/components/ColorPickerField";
 import type { BadgeCategory, BadgeRarity } from "@/lib/badges";
 
@@ -339,25 +339,16 @@ export function BadgeForm({ editSlug }: { editSlug?: string }) {
 
             <div>
               <label className="mb-2 block text-xs font-semibold text-slate-300">
-                Built-In Vector Icon
+                Vector Icon (Search SVG Studio &amp; Built-In Icons)
               </label>
-              <div className="flex flex-wrap gap-1.5">
-                {iconOptions.map((ic) => (
-                  <button
-                    key={ic}
-                    type="button"
-                    onClick={() => setIcon(ic)}
-                    title={ic}
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
-                      icon === ic
-                        ? "border-indigo-400 bg-indigo-500/25 text-white"
-                        : "border-slate-800 bg-slate-950 text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    <BadgeIcon name={ic} className="h-4 w-4" />
-                  </button>
-                ))}
-              </div>
+              <SvgPickerCombobox
+                page="badges"
+                value={icon}
+                onChange={setIcon}
+                builtinOptions={iconOptions}
+                builtinKind="badge"
+                placeholder="Search SVG Studio or built-in badge icons..."
+              />
             </div>
 
             <ColorPickerField

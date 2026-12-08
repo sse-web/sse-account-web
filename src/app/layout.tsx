@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthContext";
 import { AppShell } from "@/components/AppShell";
+import { SvgRegistryProvider } from "@/components/SvgRegistryProvider";
 import { GlobalNetworkMonitor } from "@/components/GlobalNetworkMonitor";
 import { SITE_SETTINGS } from "@/lib/site-settings";
 
@@ -32,7 +33,9 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#07090e] text-slate-100 antialiased">
         <GlobalNetworkMonitor />
         <AuthProvider>
-          <AppShell>{children}</AppShell>
+          <SvgRegistryProvider>
+            <AppShell>{children}</AppShell>
+          </SvgRegistryProvider>
         </AuthProvider>
       </body>
     </html>

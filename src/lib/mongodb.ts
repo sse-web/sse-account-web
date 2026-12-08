@@ -108,6 +108,8 @@ export async function getAuthCollections() {
     securityLogs: db.collection<Document>("security_logs"),
     emailClients: db.collection<Document>("email_clients"),
     emailApiLogs: db.collection<Document>("email_api_logs"),
+    svgAssets: db.collection<Document>("svg_assets"),
+    studioApps: db.collection<Document>("studio_apps"),
   };
 }
 

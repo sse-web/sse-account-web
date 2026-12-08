@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { ColorPickerField } from "@/components/ColorPickerField";
 import { ScopeIcon } from "@/components/ScopeIcon";
+import { SvgPickerCombobox } from "@/components/studio/SvgPickerCombobox";
 import {
   AVAILABLE_API_ENDPOINTS,
   AVAILABLE_OIDC_CLAIMS,
@@ -467,25 +468,16 @@ export function ScopeForm({ editSlug }: { editSlug?: string }) {
 
             <div>
               <label className="mb-2 block text-xs font-semibold text-slate-300">
-                Icon
+                Icon (Search SVG Studio &amp; Built-In Icons)
               </label>
-              <div className="flex flex-wrap gap-2">
-                {SCOPE_ICON_OPTIONS.map((ic) => (
-                  <button
-                    key={ic}
-                    type="button"
-                    onClick={() => setIcon(ic)}
-                    title={ic}
-                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
-                      icon === ic
-                        ? "border-indigo-400 bg-indigo-500/25 text-white"
-                        : "border-slate-800 bg-slate-950 text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    <ScopeIcon icon={ic} className="h-4 w-4" />
-                  </button>
-                ))}
-              </div>
+              <SvgPickerCombobox
+                page="scopes"
+                value={icon}
+                onChange={setIcon}
+                builtinOptions={SCOPE_ICON_OPTIONS}
+                builtinKind="scope"
+                placeholder="Search SVG Studio or built-in scope icons..."
+              />
             </div>
 
             <ColorPickerField

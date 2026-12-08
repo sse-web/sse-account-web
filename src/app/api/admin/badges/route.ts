@@ -28,7 +28,7 @@ const createBadgeSchema = z.object({
   slug: z.string().trim().min(2).max(40).optional(),
   description: z.string().trim().max(180).optional().default(""),
   howToEarn: z.string().trim().max(200).optional().default(""),
-  icon: z.string().trim().min(1).max(32).optional().default("award"),
+  icon: z.string().trim().min(1).max(72).optional().default("award"),
   imageUrl: optionalImageUrlSchema,
   color: z
     .string()
@@ -49,7 +49,7 @@ const patchBadgeSchema = z.object({
   name: z.string().trim().min(2).max(40).optional(),
   description: z.string().trim().max(180).optional(),
   howToEarn: z.string().trim().max(200).optional(),
-  icon: z.string().trim().min(1).max(32).optional(),
+  icon: z.string().trim().min(1).max(72).optional(),
   imageUrl: optionalImageUrlSchema,
   color: z
     .string()

@@ -322,20 +322,25 @@ function ConsentInner() {
 
             <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/70">
               {scopes.map((scope) => {
+                const dynamicMeta = scopeCatalog[scope];
                 const meta = SCOPE_META[scope];
-                const ScopeIcon = meta?.icon || CheckCircle2;
-                const title = meta?.title || scope;
+                const title = dynamicMeta?.title || meta?.title || scope;
                 const description =
+                  dynamicMeta?.description ||
                   SITE_SETTINGS.oauth.scopeLabels[scope] ||
                   "Access requested account scope";
+                const accent = dynamicMeta?.color || "#6366f1";
 
                 return (
                   <li
                     key={scope}
                     className="flex items-start gap-3 px-4 py-3 text-left"
                   >
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
-                      <ScopeIcon className="h-4 w-4" />
+                    <div
+                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                      style={{ backgroundColor: `${accent}22`, color: accent }}
+                    >
+                      <ScopeIcon icon={dynamicMeta?.icon || scope} className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-1.5">

@@ -15,6 +15,7 @@ import {
   Home,
   KeyRound,
   LayoutDashboard,
+  LayoutGrid,
   LogIn,
   LogOut,
   Mail,
@@ -28,6 +29,7 @@ import {
   Shield,
   SlidersHorizontal,
   ShieldAlert,
+  Sparkles,
   Sun,
   Tag,
   User,
@@ -200,6 +202,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           },
         ]
       : []),
+    {
+      href: "/studio/svgs",
+      label: "SVG Studio",
+      icon: Sparkles,
+      exact: false,
+    },
+    {
+      href: "/studio/apps",
+      label: "Apps Studio",
+      icon: LayoutGrid,
+      exact: false,
+    },
     {
       href: "/scopes",
       label: "Scopes Reference",

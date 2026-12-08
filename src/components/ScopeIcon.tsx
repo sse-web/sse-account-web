@@ -18,6 +18,7 @@ import {
   Trophy,
   User,
 } from "lucide-react";
+import { useSvgRegistry } from "@/components/SvgRegistryProvider";
 
 export function ScopeIcon({
   icon,
@@ -26,6 +27,18 @@ export function ScopeIcon({
   icon?: string | null;
   className?: string;
 }) {
+  const { svgMap } = useSvgRegistry();
+  const customSvg = icon ? svgMap[icon] : undefined;
+
+  if (customSvg?.svg) {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center justify-center [&>svg]:h-full [&>svg]:w-full ${className}`}
+        dangerouslySetInnerHTML={{ __html: customSvg.svg }}
+      />
+    );
+  }
+
   switch (icon) {
     case "user":
       return <User className={className} />;

@@ -7,10 +7,12 @@ import {
   Award,
   BookOpen,
   LayoutDashboard,
+  LayoutGrid,
   Lock,
   LogIn,
   Palette,
   SlidersHorizontal,
+  Sparkles,
   Tag,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
@@ -113,6 +115,18 @@ export default function StudioLayout({
           },
         ]
       : []),
+    {
+      href: "/studio/svgs",
+      label: "SVG Studio",
+      icon: Sparkles,
+      exact: false,
+    },
+    {
+      href: "/studio/apps",
+      label: "Apps Studio",
+      icon: LayoutGrid,
+      exact: false,
+    },
   ];
 
   return (
@@ -124,11 +138,11 @@ export default function StudioLayout({
             {SITE_SETTINGS.brandPrefix} Identity Studio
           </div>
           <h1 className="mt-1.5 text-2xl font-extrabold text-white">
-            Roles, Badges &amp; OAuth Scopes Studio
+            Roles, Badges, Scopes, SVG &amp; Apps Studio
           </h1>
           <p className="mt-1 text-xs text-slate-400">
-            Central studio for crafting SSE identity roles, profile achievement
-            badges, and live OAuth 2.1 / OIDC scopes.
+            Central studio for SSE roles, achievement badges, OAuth 2.1 scopes,
+            reusable SVG vectors, and ecosystem launcher apps.
           </p>
         </div>
 

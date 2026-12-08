@@ -24,7 +24,6 @@ interface OAuthClientRow {
   uri?: string | null;
   icon?: string | null;
   description?: string | null;
-  showInLauncher?: boolean;
   redirectUris?: string[];
   scopes?: string[];
   skipConsent?: boolean;
@@ -155,8 +154,8 @@ export default function DevelopersOAuthListPage() {
             OAuth / SSO Apps ({clients.length})
           </h2>
           <p className="mt-1 text-xs text-slate-400">
-            Manage registered {SITE_SETTINGS.brandPrefix} websites, scopes,
-            secrets, and App Launcher visibility.
+            Manage registered {SITE_SETTINGS.brandPrefix} websites, allowed
+            scopes, and client secrets.
           </p>
         </div>
 
@@ -233,10 +232,6 @@ export default function DevelopersOAuthListPage() {
       ) : (
         <div className="space-y-4">
           {clients.map((c) => {
-            const inLauncher =
-              c.showInLauncher !== undefined
-                ? Boolean(c.showInLauncher)
-                : Boolean(c.skipConsent);
             return (
               <div
                 key={c.clientId}
@@ -251,11 +246,6 @@ export default function DevelopersOAuthListPage() {
                     {c.skipConsent && (
                       <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
                         Trusted 1st-Party
-                      </span>
-                    )}
-                    {inLauncher && (
-                      <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[10px] font-bold text-indigo-300">
-                        In App Launcher
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-semibold text-slate-300">

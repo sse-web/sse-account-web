@@ -25,7 +25,6 @@ interface OAuthClientRow {
   uri?: string | null;
   icon?: string | null;
   description?: string | null;
-  showInLauncher?: boolean;
   redirectUris?: string[];
   scopes?: string[];
   skipConsent?: boolean;
@@ -61,7 +60,6 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
     "offline_access",
   ]);
   const [skipConsent, setSkipConsent] = useState(true);
-  const [showInLauncher, setShowInLauncher] = useState(true);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,11 +108,6 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
               : ["openid", "profile", "email"]
           );
           setSkipConsent(Boolean(found.skipConsent));
-          setShowInLauncher(
-            found.showInLauncher !== undefined
-              ? Boolean(found.showInLauncher)
-              : Boolean(found.skipConsent)
-          );
         }
       })
       .catch(() => setError("Could not load OAuth app details."))
@@ -160,7 +153,6 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
                 redirect_uris: uris,
                 scopes,
                 skip_consent: skipConsent,
-                show_in_launcher: showInLauncher,
               }
             : {
                 name: name.trim(),
@@ -170,7 +162,6 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
                 redirect_uris: uris,
                 scopes,
                 skip_consent: skipConsent,
-                show_in_launcher: showInLauncher,
               }
         ),
       });
@@ -430,23 +421,11 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
             <input
               type="checkbox"
               checked={skipConsent}
-              onChange={(e) => {
-                setSkipConsent(e.target.checked);
-                if (e.target.checked) setShowInLauncher(true);
-              }}
+              onChange={(e) => setSkipConsent(e.target.checked)}
               className="h-4 w-4 accent-indigo-500"
             />
             Trusted First-Party {SITE_SETTINGS.brandPrefix} Website (skip consent
             screen &amp; show Official 1st-Party badge)
-          </label>
-          <label className="flex items-center gap-2.5 text-xs text-slate-200">
-            <input
-              type="checkbox"
-              checked={showInLauncher}
-              onChange={(e) => setShowInLauncher(e.target.checked)}
-              className="h-4 w-4 accent-emerald-500"
-            />
-            Show in {SITE_SETTINGS.brandPrefix} App Launcher &amp; Homepage
           </label>
         </div>
 

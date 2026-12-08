@@ -117,7 +117,7 @@ export async function listAllScopes(opts?: {
   if (opts?.includeAppUsage) {
     const clients = await oauthClients
       .find({})
-      .project({ name: 1, uri: 1, scopes: 1, skipConsent: 1, showInLauncher: 1 })
+      .project({ name: 1, uri: 1, scopes: 1, skipConsent: 1 })
       .toArray();
 
     const usageMap = new Map<
@@ -131,9 +131,7 @@ export async function listAllScopes(opts?: {
         : typeof c.scopes === "string"
           ? c.scopes.split(/\s+/).filter(Boolean)
           : [];
-      const isPublicFirstParty =
-        c.showInLauncher === true ||
-        (c.showInLauncher !== false && Boolean(c.skipConsent));
+      const isPublicFirstParty = Boolean(c.skipConsent);
       const appName = String(c.name || "SSE App");
       const appHref =
         typeof c.uri === "string" && /^https?:\/\//i.test(c.uri.trim())

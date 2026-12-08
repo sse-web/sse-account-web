@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
-import { getSseEcosystemApps } from "@/lib/ecosystem-apps";
+import { getLauncherEcosystemApps } from "@/lib/ecosystem-apps";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const apps = await getSseEcosystemApps();
+  const { launcherApps, allApps, maxLauncherApps } =
+    await getLauncherEcosystemApps();
   return NextResponse.json(
-    { apps },
+    {
+      apps: allApps,
+      launcherApps,
+      maxLauncherApps,
+      totalApps: allApps.length,
+    },
     {
       status: 200,
       headers: {
