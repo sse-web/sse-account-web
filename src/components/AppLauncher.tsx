@@ -166,10 +166,10 @@ export function AppLauncher({ align = "right" }: { align?: "left" | "right" }) {
               )
             )}
 
-            {/* More Apps Redirect -> /account/apps */}
+            {/* More Apps Redirect -> /apps */}
             <div className="mt-2.5 border-t border-slate-800/80 pt-2.5">
               <Link
-                href="/account/apps"
+                href="/apps"
                 onClick={() => setOpen(false)}
                 className="flex w-full items-center justify-between rounded-xl border border-indigo-500/35 bg-indigo-500/10 px-3 py-2 text-xs font-bold text-indigo-300 transition hover:bg-indigo-500/20 hover:text-white"
               >

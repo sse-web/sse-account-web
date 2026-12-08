@@ -273,7 +273,7 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
                 maxLength={240}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Shown on /account/apps and the homepage directory."
+                placeholder="Shown on /apps and the homepage directory."
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-white"
               />
             </div>
@@ -339,7 +339,7 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
                   checked={showInLauncher}
                   disabled={launcherFull && !showInLauncher}
                   onChange={(e) => setShowInLauncher(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-emerald-500 disabled:opacity-50"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-500 disabled:opacity-50"
                 />
                 <span>
                   <strong className="text-white">
@@ -347,8 +347,8 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
                   </strong>
                   <span className="mt-0.5 block text-[11px] text-slate-400">
                     {launcherFull
-                      ? `All ${maxLauncherApps} Launcher slots are full. This app will still appear on /account/apps via the "More Apps" button.`
-                      : `Up to ${maxLauncherApps} apps appear in the Launcher popup, followed by "More Apps" linking to /account/apps.`}
+                      ? `All ${maxLauncherApps} Launcher slots are full. This app will still appear on /apps via the "More Apps" button.`
+                      : `Up to ${maxLauncherApps} apps appear in the Launcher popup, followed by "More Apps" linking to /apps.`}
                   </span>
                 </span>
               </label>
@@ -358,9 +358,9 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
                   type="checkbox"
                   checked={enabled}
                   onChange={(e) => setEnabled(e.target.checked)}
-                  className="h-4 w-4 accent-indigo-500"
+                  className="h-4 w-4 shrink-0 accent-indigo-500"
                 />
-                Active (visible in Launcher and /account/apps)
+                Active (visible in Launcher and /apps)
               </label>
             </div>
           </section>

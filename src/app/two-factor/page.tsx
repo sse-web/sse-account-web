@@ -322,7 +322,7 @@ function TwoFactorChallengeInner() {
               type="checkbox"
               checked={trustDevice}
               onChange={(e) => setTrustDevice(e.target.checked)}
-              className="h-4 w-4 accent-indigo-500"
+              className="h-4 w-4 shrink-0 accent-indigo-500"
             />
           </label>
 

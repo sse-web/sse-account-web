@@ -150,7 +150,7 @@ export async function PATCH(req: Request) {
     if (pinnedCount >= MAX_LAUNCHER_APPS) {
       return NextResponse.json(
         {
-          error: `Only ${MAX_LAUNCHER_APPS} apps can be shown in the App Launcher. Unpin one first — extra apps still appear on /account/apps.`,
+          error: `Only ${MAX_LAUNCHER_APPS} apps can be shown in the App Launcher. Unpin one first — extra apps still appear on /apps.`,
         },
         { status: 400, headers: NO_CACHE }
       );

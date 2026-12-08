@@ -537,11 +537,16 @@ a {
   touch-action: manipulation;
 }
 
-input,
+input:not([type="checkbox"]):not([type="radio"]),
 select,
 textarea {
   min-width: 0;
   max-width: 100%;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  flex-shrink: 0;
 }
 
 .no-scrollbar {

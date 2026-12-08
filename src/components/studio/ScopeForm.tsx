@@ -24,11 +24,9 @@ import { SvgPickerCombobox } from "@/components/studio/SvgPickerCombobox";
 import {
   AVAILABLE_API_ENDPOINTS,
   AVAILABLE_OIDC_CLAIMS,
-  HTTP_METHODS,
   SCOPE_CATEGORY_META,
   SCOPE_COLOR_SWATCHES,
   SCOPE_ICON_OPTIONS,
-  type HttpMethod,
   type OAuthScopeDefinition,
   type ScopeCategory,
   type ScopeSensitivity,
@@ -107,10 +105,10 @@ export function ScopeForm({ editSlug }: { editSlug?: string }) {
   );
   const [endpointSources, setEndpointSources] = useState<EndpointSourceStatus[]>([]);
   const [refreshingEndpoints, setRefreshingEndpoints] = useState(false);
+  const [epTab, setEpTab] = useState<"discovered" | "custom">("discovered");
   const [epSearch, setEpSearch] = useState("");
   const [epServiceFilter, setEpServiceFilter] = useState<string>("all");
-  const [customMethod, setCustomMethod] = useState<HttpMethod>("GET");
-  const [customPath, setCustomPath] = useState("");
+  const [customBulkText, setCustomBulkText] = useState("");
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -198,15 +196,52 @@ export function ScopeForm({ editSlug }: { editSlug?: string }) {
     );
   }
 
-  function addCustomEndpoint() {
-    const rawPath = customPath.trim();
-    if (!rawPath) return;
-    const normalizedPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
-    const full = `${customMethod} ${normalizedPath}`;
-    if (!endpoints.includes(full)) {
-      setEndpoints((prev) => [...prev, full]);
+  function parseCustomEndpointsInput(raw: string): string[] {
+    const validMethods = new Set(["GET", "POST", "PATCH", "PUT", "DELETE"]);
+    const lines = raw
+      .split(/[\r\n,;]+/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const parsed: string[] = [];
+    for (const line of lines) {
+      const parts = line.split(/\s+/).filter(Boolean);
+      if (parts.length === 0) continue;
+
+      let method = "GET";
+      let target = "";
+      if (validMethods.has(parts[0].toUpperCase()) && parts.length >= 2) {
+        method = parts[0].toUpperCase();
+        target = parts.slice(1).join(" ").trim();
+      } else {
+        target = line;
+      }
+      if (!target) continue;
+
+      const normalizedTarget = /^https?:\/\//i.test(target)
+        ? target
+        : target.startsWith("/")
+          ? target
+          : `/${target}`;
+      const entry = `${method} ${normalizedTarget}`;
+      if (!parsed.includes(entry)) {
+        parsed.push(entry);
+      }
     }
-    setCustomPath("");
+    return parsed;
+  }
+
+  const parsedCustomPreview = useMemo(
+    () => parseCustomEndpointsInput(customBulkText),
+    [customBulkText]
+  );
+
+  function addBulkCustomEndpoints() {
+    if (parsedCustomPreview.length === 0) return;
+    setEndpoints((prev) =>
+      Array.from(new Set([...prev, ...parsedCustomPreview]))
+    );
+    setCustomBulkText("");
   }
 
   const filteredClaims = useMemo(() => {
@@ -258,7 +293,9 @@ export function ScopeForm({ editSlug }: { editSlug?: string }) {
           color,
           sensitivity,
           claims,
-          endpoints,
+          endpoints: Array.from(
+            new Set([...endpoints, ...parseCustomEndpointsInput(customBulkText)])
+          ),
           usageExample: usageExample.trim(),
           enabled,
           sortOrder: Number(sortOrder) || 100,
@@ -453,7 +490,7 @@ export function ScopeForm({ editSlug }: { editSlug?: string }) {
                   type="checkbox"
                   checked={enabled}
                   onChange={(e) => setEnabled(e.target.checked)}
-                  className="h-4 w-4 accent-emerald-500"
+                  className="h-4 w-4 shrink-0 accent-emerald-500"
                 />
                 Active (advertised in OIDC discovery &amp; selectable in OAuth Apps)
               </label>
@@ -603,97 +640,44 @@ export function ScopeForm({ editSlug }: { editSlug?: string }) {
             </div>
           </section>
 
-          {/* 4. Selectable API Endpoints with HTTP Method Picker */}
+          {/* 4. Selectable API Endpoints (2 Tabs: Discovered Catalog & Custom Direct Box) */}
           <section className="space-y-4 rounded-3xl border border-slate-800 bg-slate-900/70 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Server className="h-4 w-4 text-cyan-400" />
                 <h3 className="text-sm font-extrabold text-white">
                   4. Unlocked API Endpoints &amp; HTTP Methods ({endpoints.length} selected)
                 </h3>
               </div>
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+
+              {/* Endpoint Mode Tabs */}
+              <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950 p-1">
                 <button
                   type="button"
-                  disabled={refreshingEndpoints}
-                  onClick={() => void loadDiscoveredEndpoints(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-[11px] font-semibold text-cyan-300 hover:border-cyan-500 disabled:opacity-60"
-                >
-                  <RefreshCw
-                    className={`h-3 w-3 ${refreshingEndpoints ? "animate-spin" : ""}`}
-                  />
-                  Refresh Live APIs
-                </button>
-                <div className="relative flex-1 sm:w-52">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
-                  <input
-                    value={epSearch}
-                    onChange={(e) => setEpSearch(e.target.value)}
-                    placeholder="Filter endpoint or method..."
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-white"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Live Endpoint Discovery Sources Banner */}
-            {endpointSources.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                <span className="font-bold uppercase tracking-wider text-slate-500">
-                  Live API Sources:
-                </span>
-                {endpointSources.map((src) => (
-                  <span
-                    key={`${src.service}-${src.endpointUrl || "builtin"}`}
-                    title={src.error ? `${src.endpointUrl}: ${src.error}` : src.endpointUrl || ""}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold ${
-                      src.ok
-                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                        : "border-slate-800 bg-slate-950 text-slate-500"
-                    }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        src.ok ? "bg-emerald-400" : "bg-slate-600"
-                      }`}
-                    />
-                    {src.service}
-                    {src.ok ? ` (${src.count} live)` : " (fallback)"}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Service Filter Pills */}
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setEpServiceFilter("all")}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                  epServiceFilter === "all"
-                    ? "bg-indigo-600 text-white"
-                    : "border border-slate-800 bg-slate-950 text-slate-400 hover:text-white"
-                }`}
-              >
-                All Apps
-              </button>
-              {servicesList.map((svc) => (
-                <button
-                  key={svc}
-                  type="button"
-                  onClick={() => setEpServiceFilter(svc)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    epServiceFilter === svc
-                      ? "bg-indigo-600 text-white"
-                      : "border border-slate-800 bg-slate-950 text-slate-400 hover:text-white"
+                  onClick={() => setEpTab("discovered")}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    epTab === "discovered"
+                      ? "bg-indigo-600 text-white shadow"
+                      : "text-slate-400 hover:text-white"
                   }`}
                 >
-                  {svc}
+                  Discovered APIs
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setEpTab("custom")}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    epTab === "custom"
+                      ? "bg-indigo-600 text-white shadow"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Custom Input
+                </button>
+              </div>
             </div>
 
-            {/* Selected Endpoints Chips */}
+            {/* Selected Endpoints Chips (shared across both tabs) */}
             {endpoints.length > 0 && (
               <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-800 bg-slate-950/70 p-3">
                 {endpoints.map((ep) => {
@@ -713,15 +697,15 @@ export function ScopeForm({ editSlug }: { editSlug?: string }) {
                           >
                             {m}
                           </span>
-                          <span>{path}</span>
+                          <span className="break-all">{path}</span>
                         </>
                       ) : (
-                        <span>{ep}</span>
+                        <span className="break-all">{ep}</span>
                       )}
                       <button
                         type="button"
                         onClick={() => toggleEndpoint(ep)}
-                        className="text-slate-400 hover:text-rose-400"
+                        className="shrink-0 text-slate-400 hover:text-rose-400"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -731,95 +715,184 @@ export function ScopeForm({ editSlug }: { editSlug?: string }) {
               </div>
             )}
 
-            {/* Checkable Endpoints List */}
-            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-              {filteredEndpoints.map((ep) => {
-                const entry = `${ep.method} ${ep.path}`;
-                const checked = endpoints.includes(entry);
-                return (
+            {epTab === "discovered" ? (
+              <div className="space-y-4">
+                <div className="flex w-full flex-wrap items-center gap-2">
                   <button
-                    key={`${ep.service}-${entry}`}
                     type="button"
-                    onClick={() => toggleEndpoint(entry)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left transition ${
-                      checked
-                        ? "border-cyan-500/60 bg-cyan-500/10"
-                        : "border-slate-800 bg-slate-950/70 hover:border-indigo-500/50"
+                    disabled={refreshingEndpoints}
+                    onClick={() => void loadDiscoveredEndpoints(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-[11px] font-semibold text-cyan-300 hover:border-cyan-500 disabled:opacity-60"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${refreshingEndpoints ? "animate-spin" : ""}`}
+                    />
+                    Refresh Live APIs
+                  </button>
+                  <div className="relative flex-1 sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
+                    <input
+                      value={epSearch}
+                      onChange={(e) => setEpSearch(e.target.value)}
+                      placeholder="Filter endpoint or method..."
+                      className="w-full rounded-xl border border-slate-800 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Live Endpoint Discovery Sources Banner */}
+                {endpointSources.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="font-bold uppercase tracking-wider text-slate-500">
+                      Live API Sources:
+                    </span>
+                    {endpointSources.map((src) => (
+                      <span
+                        key={`${src.service}-${src.endpointUrl || "builtin"}`}
+                        title={src.error ? `${src.endpointUrl}: ${src.error}` : src.endpointUrl || ""}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold ${
+                          src.ok
+                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                            : "border-slate-800 bg-slate-950 text-slate-500"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            src.ok ? "bg-emerald-400" : "bg-slate-600"
+                          }`}
+                        />
+                        {src.service}
+                        {src.ok ? ` (${src.count} live)` : " (fallback)"}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Service Filter Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setEpServiceFilter("all")}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      epServiceFilter === "all"
+                        ? "bg-indigo-600 text-white"
+                        : "border border-slate-800 bg-slate-950 text-slate-400 hover:text-white"
                     }`}
                   >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${methodColorClass(
-                            ep.method
-                          )}`}
-                        >
-                          {ep.method}
-                        </span>
-                        <code className="break-all font-mono text-xs font-semibold text-white">
-                          {ep.path}
-                        </code>
-                        <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[9px] font-semibold text-slate-300">
-                          {ep.service}
-                        </span>
-                        {ep.source === "live" && (
-                          <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
-                            Live
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-slate-400">
-                        {ep.description}
-                      </p>
-                    </div>
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
-                        checked
-                          ? "border-cyan-400 bg-cyan-500 text-zinc-950"
-                          : "border-slate-700"
+                    All Apps
+                  </button>
+                  {servicesList.map((svc) => (
+                    <button
+                      key={svc}
+                      type="button"
+                      onClick={() => setEpServiceFilter(svc)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        epServiceFilter === svc
+                          ? "bg-indigo-600 text-white"
+                          : "border border-slate-800 bg-slate-950 text-slate-400 hover:text-white"
                       }`}
                     >
-                      {checked && <Check className="h-3 w-3" />}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      {svc}
+                    </button>
+                  ))}
+                </div>
 
-            {/* Custom Endpoint Builder (Method Dropdown + Path Input) */}
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <select
-                value={customMethod}
-                onChange={(e) => setCustomMethod(e.target.value as HttpMethod)}
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs font-bold text-white sm:w-28"
-              >
-                {HTTP_METHODS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <input
-                value={customPath}
-                onChange={(e) => setCustomPath(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addCustomEndpoint();
-                  }
-                }}
-                placeholder="/api/custom/endpoint"
-                className="min-w-0 flex-1 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-white"
-              />
-              <button
-                type="button"
-                onClick={addCustomEndpoint}
-                className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white hover:border-indigo-500"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Endpoint
-              </button>
-            </div>
+                {/* Checkable Endpoints List */}
+                <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                  {filteredEndpoints.map((ep) => {
+                    const entry = `${ep.method} ${ep.path}`;
+                    const checked = endpoints.includes(entry);
+                    return (
+                      <button
+                        key={`${ep.service}-${entry}`}
+                        type="button"
+                        onClick={() => toggleEndpoint(entry)}
+                        className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left transition ${
+                          checked
+                            ? "border-cyan-500/60 bg-cyan-500/10"
+                            : "border-slate-800 bg-slate-950/70 hover:border-indigo-500/50"
+                        }`}
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${methodColorClass(
+                                ep.method
+                              )}`}
+                            >
+                              {ep.method}
+                            </span>
+                            <code className="break-all font-mono text-xs font-semibold text-white">
+                              {ep.path}
+                            </code>
+                            <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[9px] font-semibold text-slate-300">
+                              {ep.service}
+                            </span>
+                            {ep.source === "live" && (
+                              <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
+                                Live
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-400">
+                            {ep.description}
+                          </p>
+                        </div>
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                            checked
+                              ? "border-cyan-400 bg-cyan-500 text-zinc-950"
+                              : "border-slate-700"
+                          }`}
+                        >
+                          {checked && <Check className="h-3 w-3" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-400">
+                  Enter one or more endpoints directly in the box below (one per
+                  line or comma-separated) using{" "}
+                  <code className="rounded bg-slate-950 px-1.5 py-0.5 text-cyan-300">
+                    METHOD /path
+                  </code>{" "}
+                  or full{" "}
+                  <code className="rounded bg-slate-950 px-1.5 py-0.5 text-cyan-300">
+                    METHOD https://...
+                  </code>
+                  . Lines without a method default to <code className="text-emerald-300">GET</code>.
+                </p>
+
+                <textarea
+                  rows={6}
+                  value={customBulkText}
+                  onChange={(e) => setCustomBulkText(e.target.value)}
+                  placeholder={"GET /api/vault/items\nPOST /api/vault/items\nPATCH https://sse-vault.vercel.app/api/items\nDELETE /api/vault/items"}
+                  className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-3.5 py-3 font-mono text-xs text-white placeholder:text-slate-600"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-400">
+                    {parsedCustomPreview.length > 0
+                      ? `${parsedCustomPreview.length} endpoint${parsedCustomPreview.length === 1 ? "" : "s"} detected (auto-included on save)`
+                      : "Supported methods: GET, POST, PATCH, PUT, DELETE"}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={parsedCustomPreview.length === 0}
+                    onClick={addBulkCustomEndpoints}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-indigo-500 disabled:opacity-40"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add to Selected ({parsedCustomPreview.length})
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Bottom Save Bar */}

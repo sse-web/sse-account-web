@@ -313,7 +313,7 @@ export function BadgeForm({ editSlug }: { editSlug?: string }) {
                 type="checkbox"
                 checked={isLegacy}
                 onChange={(e) => setIsLegacy(e.target.checked)}
-                className="h-4 w-4 accent-amber-500"
+                className="h-4 w-4 shrink-0 accent-amber-500"
               />
               Mark as Legacy / Retired badge
             </label>

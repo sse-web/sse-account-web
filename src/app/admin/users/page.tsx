@@ -840,7 +840,7 @@ export default function AdminUsersPage() {
                       type="checkbox"
                       checked={draftVerified}
                       onChange={(e) => setDraftVerified(e.target.checked)}
-                      className="h-5 w-5 accent-sky-500"
+                      className="h-5 w-5 shrink-0 accent-sky-500"
                     />
                   </label>
                 </div>

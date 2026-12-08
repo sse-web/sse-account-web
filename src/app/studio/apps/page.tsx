@@ -80,7 +80,7 @@ export default function AppsStudioListPage() {
       }
       flash(
         app.showInLauncher
-          ? `Removed "${app.name}" from Launcher (still listed on /account/apps).`
+          ? `Removed "${app.name}" from Launcher (still listed on /apps).`
           : `Pinned "${app.name}" to the App Launcher.`
       );
       await load();
@@ -133,8 +133,8 @@ export default function AppsStudioListPage() {
           <p className="mt-1 text-xs text-slate-400">
             Manage websites displayed in the App Launcher (max {maxLauncherApps}{" "}
             pinned) and the full{" "}
-            <Link href="/account/apps" className="text-indigo-400 hover:underline">
-              /account/apps
+            <Link href="/apps" className="text-indigo-400 hover:underline">
+              /apps
             </Link>{" "}
             directory.
           </p>
@@ -195,7 +195,7 @@ export default function AppsStudioListPage() {
           </div>
           <p className="mt-1 text-xs text-slate-400">
             Add your SSE websites here to display up to {maxLauncherApps} in the
-            App Launcher and all of them on /account/apps.
+            App Launcher and all of them on /apps.
           </p>
           {apps.length === 0 && (
             <Link

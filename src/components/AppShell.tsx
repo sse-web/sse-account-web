@@ -260,6 +260,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const primaryLinks = [
     { href: "/", label: "Home", icon: Home },
+    { href: "/apps", label: "Apps", icon: LayoutGrid },
     ...(user
       ? [
           {
