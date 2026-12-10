@@ -149,6 +149,12 @@ function SignInInner() {
         setLoading(null);
         return;
       }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = res?.data as any;
+      if (data?.redirect && data?.url) {
+        window.location.assign(data.url);
+        return;
+      }
       window.location.assign(callbackURL);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Passkey sign-in failed.");
@@ -192,6 +198,12 @@ function SignInInner() {
         setError(res.error.message || "Invalid or expired 6-digit code.");
         setOtpCode("");
         setLoading(null);
+        return;
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = res?.data as any;
+      if (data?.redirect && data?.url) {
+        window.location.assign(data.url);
         return;
       }
       window.location.assign(callbackURL);
@@ -276,6 +288,14 @@ function SignInInner() {
                 ? `Authenticate with your ${SITE_SETTINGS.brandPrefix} profile to continue to the requesting application.`
                 : `Protected by Passkeys, 2-Step Verification, Email OTP, Discord, and GitHub.`}
           </p>
+          {user && hasOAuthFlow && (
+            <Link
+              href={`/oauth/select-account${queryStr ? `?${queryStr}` : ""}`}
+              className="mt-3 inline-flex items-center gap-1 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3 py-1.5 text-[11px] font-semibold text-indigo-300 transition hover:border-indigo-500 hover:text-white"
+            >
+              ← Choose from signed-in accounts
+            </Link>
+          )}
         </div>
 
         {/* Password vs Email Code Tabs */}

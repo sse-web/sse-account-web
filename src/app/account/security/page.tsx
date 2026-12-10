@@ -23,6 +23,7 @@ import { authClient, signOut } from "@/lib/auth-client";
 import { useAuth } from "@/components/AuthContext";
 import { TwoFactorWizard } from "@/components/TwoFactorWizard";
 import { PasskeyManager } from "@/components/PasskeyManager";
+import { DeviceAccountsCard } from "@/components/DeviceAccountsCard";
 import { OtpCodeInput } from "@/components/OtpCodeInput";
 import { SITE_SETTINGS } from "@/lib/site-settings";
 
@@ -1006,6 +1007,9 @@ function SecurityPageInner() {
           </button>
         </form>
       )}
+
+      {/* Signed-In Accounts on This Browser (Single & All Logout) */}
+      <DeviceAccountsCard />
 
       {/* Active Sessions */}
       <section className="space-y-4 rounded-3xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6">

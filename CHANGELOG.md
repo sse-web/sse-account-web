@@ -5,6 +5,19 @@ All notable changes to **SSE Accounts Web** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.6.0] - 2026-12-10
+
+### Added
+- **OAuth Multi-Account Chooser (`/oauth/select-account`)**: Added a GitHub-style account selection screen powered by `@better-auth/oauth-provider`'s `selectAccount` flow. Whenever 2 or more accounts are signed in on the same browser (or when a client sends `prompt=select_account`), `/api/auth/oauth2/authorize` automatically prompts the user to **Continue** with the active account, **Select** another signed-in account, or **Use a different account**.
+- **Single-Account Logout & Logout All Accounts (`src/lib/multi-session-client.ts`)**:
+  - Upgraded `AccountSwitcher` (sidebar and mobile menu) with per-account single logout buttons, **Sign out `<current account>`** (automatically switches active session to the next signed-in account before revoking only the logged-out account), and **Sign out of all accounts**.
+  - Added `DeviceAccountsCard` to `/account/security` so users can inspect, switch, individually sign out, or sign out of all accounts signed in on the current browser.
+
+### Changed
+- **Consent & Sign-In Flows**: Added a **Switch** link on `/oauth/consent` and a **Choose from signed-in accounts** return link on `/sign-in` while preserving Better Auth's signed `oauth_query` parameters intact; ensured Passkey and Email OTP sign-ins honour OAuth continuation redirects.
+- **Focused Auth Shell**: Added `/oauth/select-account` to `AppShell`'s focused auth layout.
+- Updated `package.json` and `/api/endpoints` version to `3.6.0`.
+
 ## [3.5.1] - 2026-12-08
 
 ### Added

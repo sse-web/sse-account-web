@@ -554,6 +554,31 @@ If this was you, no action is needed. Otherwise, revoke active sessions and chan
     oauthProvider({
       loginPage: "/sign-in",
       consentPage: "/oauth/consent",
+      selectAccount: {
+        page: "/oauth/select-account",
+        shouldRedirect: async ({ headers }) => {
+          try {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const api = liveAuthState.instance.api as any;
+            if (typeof api?.listDeviceSessions !== "function") return false;
+            const deviceSessions = (await api.listDeviceSessions({
+              headers,
+            })) as Array<{
+              session?: { token?: string };
+              user?: { id?: string };
+            }>;
+            if (!Array.isArray(deviceSessions)) return false;
+            const uniqueUserIds = new Set(
+              deviceSessions
+                .map((item) => item?.user?.id)
+                .filter((id): id is string => typeof id === "string" && id.length > 0)
+            );
+            return uniqueUserIds.size > 1;
+          } catch {
+            return false;
+          }
+        },
+      },
       scopes: activeScopes,
       allowPublicClientPrelogin: true,
       customUserInfoClaims: async ({ user }) => {

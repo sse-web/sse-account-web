@@ -306,9 +306,17 @@ function ConsentInner() {
                 </div>
               </div>
 
-              <span className="shrink-0 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[10px] font-bold text-indigo-300">
-                Active
-              </span>
+              <div className="flex shrink-0 items-center gap-2">
+                <Link
+                  href={`/oauth/select-account${searchParams.toString() ? `?${searchParams.toString()}` : ""}`}
+                  className="rounded-lg border border-slate-700/80 bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-slate-300 transition hover:border-indigo-500 hover:text-white"
+                >
+                  Switch
+                </Link>
+                <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[10px] font-bold text-indigo-300">
+                  Active
+                </span>
+              </div>
             </div>
           )}
 

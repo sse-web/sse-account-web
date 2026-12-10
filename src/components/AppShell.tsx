@@ -61,6 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isFocusedAuthFlow =
     pathname.startsWith("/oauth/consent") ||
+    pathname.startsWith("/oauth/select-account") ||
     pathname.startsWith("/two-factor") ||
     pathname.startsWith("/forgot-password");
   const isDevelopersArea = pathname.startsWith("/developers");
