@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import {
@@ -10,7 +11,7 @@ import {
   multiSession,
   twoFactor,
 } from "better-auth/plugins";
-import { nextCookies } from "better-auth/next-js";
+import { nextCookies, toNextJsHandler } from "better-auth/next-js";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import type { Document, Filter } from "mongodb";
@@ -265,11 +266,16 @@ function createAuthInstance(activeScopes: string[]) {
     expiresIn: 60 * 60 * 24 * 30,
     updateAge: 60 * 60 * 24,
     cookieCache: {
-      enabled: false,
+      enabled: true,
+      maxAge: 60,
+      strategy: "jwe",
     },
   },
   advanced: {
     useSecureCookies: isHttps,
+    database: {
+      joins: true,
+    },
     defaultCookieAttributes: {
       sameSite: "lax",
       httpOnly: true,
@@ -317,13 +323,19 @@ function createAuthInstance(activeScopes: string[]) {
               $setOnInsert: { roles: ["member"], badges: [], pinnedBadges: [] },
             })
             .catch(() => {});
-          await logSecurityEvent({
-            userId: String(user.id),
-            action: "account_created",
-            title: "SSE Account Created",
-            detail: `Registered with ${user.email}`,
-            status: "success",
-          });
+          const logCreate = () =>
+            logSecurityEvent({
+              userId: String(user.id),
+              action: "account_created",
+              title: "SSE Account Created",
+              detail: `Registered with ${user.email}`,
+              status: "success",
+            });
+          try {
+            after(logCreate);
+          } catch {
+            void logCreate();
+          }
         },
       },
     },
@@ -343,13 +355,19 @@ function createAuthInstance(activeScopes: string[]) {
                 },
               })
               .catch(() => {});
-            await logSecurityEvent({
-              userId: String(account.userId),
-              action: "social_linked",
-              title: "Discord Account Linked",
-              detail: `Connected Discord ID ${account.accountId}`,
-              status: "success",
-            });
+            const logDiscord = () =>
+              logSecurityEvent({
+                userId: String(account.userId),
+                action: "social_linked",
+                title: "Discord Account Linked",
+                detail: `Connected Discord ID ${account.accountId}`,
+                status: "success",
+              });
+            try {
+              after(logDiscord);
+            } catch {
+              void logDiscord();
+            }
           } else if (account.providerId === "github") {
             await users
               .updateOne(filter as never, {
@@ -359,13 +377,19 @@ function createAuthInstance(activeScopes: string[]) {
                 },
               })
               .catch(() => {});
-            await logSecurityEvent({
-              userId: String(account.userId),
-              action: "social_linked",
-              title: "GitHub Account Linked",
-              detail: `Connected GitHub ID ${account.accountId}`,
-              status: "success",
-            });
+            const logGithub = () =>
+              logSecurityEvent({
+                userId: String(account.userId),
+                action: "social_linked",
+                title: "GitHub Account Linked",
+                detail: `Connected GitHub ID ${account.accountId}`,
+                status: "success",
+              });
+            try {
+              after(logGithub);
+            } catch {
+              void logGithub();
+            }
           }
         },
       },
@@ -377,7 +401,8 @@ function createAuthInstance(activeScopes: string[]) {
           try {
             const { users } = await getAuthCollections();
             const userDoc = await users.findOne(
-              userDocMatch(String(session.userId)) as unknown as Filter<Document>
+              userDocMatch(String(session.userId)) as unknown as Filter<Document>,
+              { projection: { ban: 1 } }
             );
             const ban = resolveAccountBan(userDoc);
             if (ban.banned) {
@@ -397,62 +422,71 @@ function createAuthInstance(activeScopes: string[]) {
           const ip = String(session.ipAddress || "Unknown IP");
           const ua = String(session.userAgent || "Unknown Browser");
 
-          await logSecurityEvent({
-            userId: uid,
-            action: "sign_in",
-            title: "New Sign-In Session",
-            detail: `${ip} · ${ua.slice(0, 72)}`,
-            status: "info",
-          });
+          const runPostLogin = async () => {
+            try {
+              const [{ users, sessions }] = await Promise.all([
+                getAuthCollections(),
+                logSecurityEvent({
+                  userId: uid,
+                  action: "sign_in",
+                  title: "New Sign-In Session",
+                  detail: `${ip} · ${ua.slice(0, 72)}`,
+                  status: "info",
+                }),
+              ]);
 
-          try {
-            const { users, sessions } = await getAuthCollections();
-            const userDoc = await users.findOne(
-              userDocMatch(uid) as unknown as Filter<Document>
-            );
-            if (!userDoc) return;
-
-            // 1. Auto-cancel pending 14-day scheduled deletion if user signs back in
-            const scheduled = resolveScheduledDeletion(userDoc.scheduledDeletion);
-            if (scheduled) {
-              await users.updateOne(
-                { _id: userDoc._id },
-                { $unset: { scheduledDeletion: "" }, $set: { updatedAt: new Date() } }
+              const userDoc = await users.findOne(
+                userDocMatch(uid) as unknown as Filter<Document>,
+                { projection: { _id: 1, name: 1, email: 1, scheduledDeletion: 1 } }
               );
-              await logSecurityEvent({
-                userId: uid,
-                action: "deletion_cancelled",
-                title: "Scheduled Deletion Cancelled",
-                detail: "Automatic reversal because you signed back in before the 14-day deadline.",
-                status: "success",
-              });
-            }
+              if (!userDoc) return;
 
-            // 2. New-device login email alert (automatic when unseen device + mail configured)
-            const email = typeof userDoc.email === "string" ? userDoc.email : "";
+              // 1. Auto-cancel pending 14-day scheduled deletion if user signs back in
+              const scheduled = resolveScheduledDeletion(userDoc.scheduledDeletion);
+              if (scheduled) {
+                await Promise.all([
+                  users.updateOne(
+                    { _id: userDoc._id },
+                    { $unset: { scheduledDeletion: "" }, $set: { updatedAt: new Date() } }
+                  ),
+                  logSecurityEvent({
+                    userId: uid,
+                    action: "deletion_cancelled",
+                    title: "Scheduled Deletion Cancelled",
+                    detail:
+                      "Automatic reversal because you signed back in before the 14-day deadline.",
+                    status: "success",
+                  }),
+                ]);
+              }
 
-            if (
-              email &&
-              !email.endsWith(".sse-world.local") &&
-              isEmailProviderConfigured()
-            ) {
-              const allIds = [uid, String(userDoc._id)];
-              const priorMatches = await sessions.countDocuments({
-                userId: userIdFilter(...allIds),
-                userAgent: ua,
-                id: { $ne: session.id },
-              });
-              const totalSessions = await sessions.countDocuments({
-                userId: userIdFilter(...allIds),
-              });
+              // 2. New-device login email alert (automatic when unseen device + mail configured)
+              const email = typeof userDoc.email === "string" ? userDoc.email : "";
 
-              // Only alert when the user has signed in before and this device UA was not seen
-              if (priorMatches === 0 && totalSessions > 1) {
-                const html = buildAppEmailHtml({
-                  appName: SITE_SETTINGS.siteName,
-                  template: {
-                    heading: "New Device Sign-In Detected",
-                    message: `Hi ${String(userDoc.name || "there")},
+              if (
+                email &&
+                !email.endsWith(".sse-world.local") &&
+                isEmailProviderConfigured()
+              ) {
+                const allIds = [uid, String(userDoc._id)];
+                const [priorMatches, totalSessions] = await Promise.all([
+                  sessions.countDocuments({
+                    userId: userIdFilter(...allIds),
+                    userAgent: ua,
+                    id: { $ne: session.id },
+                  }),
+                  sessions.countDocuments({
+                    userId: userIdFilter(...allIds),
+                  }),
+                ]);
+
+                // Only alert when the user has signed in before and this device UA was not seen
+                if (priorMatches === 0 && totalSessions > 1) {
+                  const html = buildAppEmailHtml({
+                    appName: SITE_SETTINGS.siteName,
+                    template: {
+                      heading: "New Device Sign-In Detected",
+                      message: `Hi ${String(userDoc.name || "there")},
 
 A new sign-in to your ${SITE_SETTINGS.siteName} profile was detected.
 
@@ -461,22 +495,29 @@ Device / Browser: ${ua.slice(0, 120)}
 Time: ${new Date().toUTCString()}
 
 If this was you, no action is needed. Otherwise, revoke active sessions and change your password immediately.`,
-                    actionLabel: "Review Active Sessions",
-                    actionUrl: `${appUrl}/account/security`,
-                    accentColor: "#f59e0b",
-                  },
-                });
-                await sendAppEmail({
-                  fromName: SITE_SETTINGS.siteName,
-                  to: [email],
-                  subject: `New sign-in to your ${SITE_SETTINGS.siteName} profile`,
-                  html,
-                  purpose: "security:new-device",
-                }).catch(() => {});
+                      actionLabel: "Review Active Sessions",
+                      actionUrl: `${appUrl}/account/security`,
+                      accentColor: "#f59e0b",
+                    },
+                  });
+                  await sendAppEmail({
+                    fromName: SITE_SETTINGS.siteName,
+                    to: [email],
+                    subject: `New sign-in to your ${SITE_SETTINGS.siteName} profile`,
+                    html,
+                    purpose: "security:new-device",
+                  }).catch(() => {});
+                }
               }
+            } catch {
+              // non-fatal post-login workflow
             }
+          };
+
+          try {
+            after(runPostLogin);
           } catch {
-            // non-fatal post-login workflow
+            void runPostLogin();
           }
         },
       },
@@ -611,9 +652,11 @@ export const auth = createAuthInstance(SITE_SETTINGS.oauth.defaultScopes);
 let liveAuthState: {
   sig: string;
   instance: ReturnType<typeof createAuthInstance>;
+  handler: ReturnType<typeof toNextJsHandler>;
 } = {
   sig: [...SITE_SETTINGS.oauth.defaultScopes].sort().join(" "),
   instance: auth,
+  handler: toNextJsHandler(auth),
 };
 
 /**
@@ -625,12 +668,19 @@ export async function getLiveAuth(): Promise<ReturnType<typeof createAuthInstanc
   const activeSlugs = await getActiveScopeSlugs();
   const sig = [...activeSlugs].sort().join(" ");
   if (sig !== liveAuthState.sig) {
+    const instance = createAuthInstance(activeSlugs);
     liveAuthState = {
       sig,
-      instance: createAuthInstance(activeSlugs),
+      instance,
+      handler: toNextJsHandler(instance),
     };
   }
   return liveAuthState.instance;
+}
+
+export async function getLiveAuthHandler(): Promise<ReturnType<typeof toNextJsHandler>> {
+  await getLiveAuth();
+  return liveAuthState.handler;
 }
 
 export type Session = typeof auth.$Infer.Session;

@@ -255,35 +255,56 @@ export function normalizeRoleSlug(input: string): string {
     .slice(0, 40);
 }
 
-let defaultRolesSeeded = false;
+let defaultRolesSeedPromise: Promise<void> | null = null;
+let cachedRoles: { data: RoleDefinition[]; expiresAt: number } | null = null;
+const ROLES_CACHE_TTL_MS = 60_000;
+
+export function invalidateRolesCache(): void {
+  cachedRoles = null;
+}
 
 export async function ensureDefaultRoles(): Promise<void> {
-  if (defaultRolesSeeded) return;
-  const { roles } = await getAuthCollections();
-  const now = new Date();
-  for (const def of SYSTEM_DEFAULT_ROLES) {
-    await roles.updateOne(
-      { slug: def.slug },
-      {
-        $setOnInsert: {
-          slug: def.slug,
-          name: def.name,
-          description: def.description,
-          color: def.color,
-          priority: def.priority,
-          permissions: def.permissions,
-          isSystem: true,
-          createdAt: now,
-          updatedAt: now,
-        },
-      },
-      { upsert: true }
-    );
+  if (!defaultRolesSeedPromise) {
+    defaultRolesSeedPromise = (async () => {
+      const { roles } = await getAuthCollections();
+      const now = new Date();
+      await roles.bulkWrite(
+        SYSTEM_DEFAULT_ROLES.map((def) => ({
+          updateOne: {
+            filter: { slug: def.slug },
+            update: {
+              $setOnInsert: {
+                slug: def.slug,
+                name: def.name,
+                description: def.description,
+                color: def.color,
+                priority: def.priority,
+                permissions: def.permissions,
+                isSystem: true,
+                createdAt: now,
+                updatedAt: now,
+              },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false }
+      );
+      await roles
+        .createIndex({ slug: 1 }, { name: "roles_slug_unique", unique: true })
+        .catch(() => {});
+    })().catch((err) => {
+      defaultRolesSeedPromise = null;
+      throw err;
+    });
   }
-  defaultRolesSeeded = true;
+  await defaultRolesSeedPromise;
 }
 
 export async function listAllRoles(): Promise<RoleDefinition[]> {
+  if (cachedRoles && Date.now() < cachedRoles.expiresAt) {
+    return cachedRoles.data;
+  }
   await ensureDefaultRoles();
   const { roles } = await getAuthCollections();
   const docs = await roles
@@ -291,7 +312,7 @@ export async function listAllRoles(): Promise<RoleDefinition[]> {
     .sort({ priority: -1, name: 1 })
     .toArray();
 
-  return docs.map((d) =>
+  const data = docs.map((d) =>
     serializeDoc({
       id: String(d._id),
       slug: String(d.slug),
@@ -311,6 +332,9 @@ export async function listAllRoles(): Promise<RoleDefinition[]> {
         : null,
     })
   );
+
+  cachedRoles = { data, expiresAt: Date.now() + ROLES_CACHE_TTL_MS };
+  return data;
 }
 
 export async function resolveUserRolesAndPermissions(input: {

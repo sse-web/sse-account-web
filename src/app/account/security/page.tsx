@@ -21,8 +21,16 @@ import {
 } from "lucide-react";
 import { authClient, signOut } from "@/lib/auth-client";
 import { useAuth } from "@/components/AuthContext";
-import { TwoFactorWizard } from "@/components/TwoFactorWizard";
-import { PasskeyManager } from "@/components/PasskeyManager";
+import dynamic from "next/dynamic";
+
+const TwoFactorWizard = dynamic(
+  () => import("@/components/TwoFactorWizard").then((m) => m.TwoFactorWizard),
+  { ssr: false }
+);
+const PasskeyManager = dynamic(
+  () => import("@/components/PasskeyManager").then((m) => m.PasskeyManager),
+  { ssr: false }
+);
 import { DeviceAccountsCard } from "@/components/DeviceAccountsCard";
 import { OtpCodeInput } from "@/components/OtpCodeInput";
 import { SITE_SETTINGS } from "@/lib/site-settings";

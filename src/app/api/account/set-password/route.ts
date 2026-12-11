@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

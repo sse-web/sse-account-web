@@ -14,7 +14,7 @@ declare global {
 const options: MongoClientOptions = {
   maxPoolSize: 10,
   minPoolSize: 0,
-  maxIdleTimeMS: 60_000,
+  maxIdleTimeMS: 10_000,
   serverSelectionTimeoutMS: 15_000,
   connectTimeoutMS: 10_000,
   socketTimeoutMS: 30_000,
@@ -88,8 +88,34 @@ export function userDocMatch(userId: string) {
   };
 }
 
+let coreIndexesInitialized = false;
+
+function ensureCoreIndexesBackground(db: Db): void {
+  if (coreIndexesInitialized) return;
+  coreIndexesInitialized = true;
+  void Promise.all([
+    db.collection("user").createIndex({ id: 1 }).catch(() => {}),
+    db.collection("user").createIndex({ username: 1 }).catch(() => {}),
+    db.collection("session").createIndex({ userId: 1 }).catch(() => {}),
+    db.collection("account").createIndex({ userId: 1 }).catch(() => {}),
+    db.collection("account").createIndex({ providerId: 1, accountId: 1 }).catch(() => {}),
+    db.collection("twoFactor").createIndex({ userId: 1 }).catch(() => {}),
+    db.collection("passkey").createIndex({ userId: 1 }).catch(() => {}),
+    db.collection("oauthClient").createIndex({ clientId: 1 }).catch(() => {}),
+    db.collection("oauthConsent").createIndex({ userId: 1 }).catch(() => {}),
+    db.collection("oauthConsent").createIndex({ clientId: 1 }).catch(() => {}),
+    db.collection("oauthAccessToken").createIndex({ userId: 1 }).catch(() => {}),
+    db.collection("oauthAccessToken").createIndex({ clientId: 1 }).catch(() => {}),
+    db.collection("oauthRefreshToken").createIndex({ userId: 1 }).catch(() => {}),
+    db.collection("oauthRefreshToken").createIndex({ clientId: 1 }).catch(() => {}),
+    db.collection("security_logs").createIndex({ userId: 1, createdAt: -1 }).catch(() => {}),
+    db.collection("email_api_logs").createIndex({ clientId: 1, createdAt: -1 }).catch(() => {}),
+  ]);
+}
+
 export async function getAuthCollections() {
   const db = await getDb();
+  ensureCoreIndexesBackground(db);
   return {
     db,
     users: db.collection<Document>("user"),

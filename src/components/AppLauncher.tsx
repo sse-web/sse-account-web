@@ -11,46 +11,82 @@ import { SITE_SETTINGS } from "@/lib/site-settings";
 import { ScopeIcon } from "@/components/ScopeIcon";
 import type { SseEcosystemApp } from "@/lib/ecosystem-apps";
 
+interface LauncherAppsCache {
+  pinned: SseEcosystemApp[];
+  totalApps: number;
+  expiresAt: number;
+}
+
+const LAUNCHER_CACHE_TTL_MS = 60_000;
+let sharedAppsCache: LauncherAppsCache | null = null;
+let sharedAppsInflight: Promise<LauncherAppsCache | null> | null = null;
+
+async function fetchLauncherAppsShared(): Promise<LauncherAppsCache | null> {
+  if (sharedAppsCache && Date.now() < sharedAppsCache.expiresAt) {
+    return sharedAppsCache;
+  }
+  if (sharedAppsInflight) {
+    return sharedAppsInflight;
+  }
+
+  sharedAppsInflight = (async () => {
+    try {
+      const res = await fetch("/api/apps");
+      if (!res.ok) return sharedAppsCache;
+      const j = (await res.json()) as {
+        apps?: SseEcosystemApp[];
+        launcherApps?: SseEcosystemApp[];
+        totalApps?: number;
+      };
+      const pinned = Array.isArray(j.launcherApps)
+        ? j.launcherApps.slice(0, 6)
+        : Array.isArray(j.apps)
+          ? j.apps.slice(0, 6)
+          : [];
+      const totalApps =
+        typeof j.totalApps === "number"
+          ? j.totalApps
+          : Array.isArray(j.apps)
+            ? j.apps.length
+            : pinned.length;
+      sharedAppsCache = {
+        pinned,
+        totalApps,
+        expiresAt: Date.now() + LAUNCHER_CACHE_TTL_MS,
+      };
+      return sharedAppsCache;
+    } catch {
+      return sharedAppsCache;
+    } finally {
+      sharedAppsInflight = null;
+    }
+  })();
+
+  return sharedAppsInflight;
+}
+
 export function AppLauncher({ align = "right" }: { align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
-  const [launcherApps, setLauncherApps] = useState<SseEcosystemApp[]>([]);
-  const [totalApps, setTotalApps] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const [launcherApps, setLauncherApps] = useState<SseEcosystemApp[]>(
+    () => sharedAppsCache?.pinned ?? []
+  );
+  const [totalApps, setTotalApps] = useState<number>(
+    () => sharedAppsCache?.totalApps ?? 0
+  );
+  const [loaded, setLoaded] = useState<boolean>(() => Boolean(sharedAppsCache));
   const rootRef = useRef<HTMLDivElement>(null);
 
   const loadApps = useCallback(async () => {
     try {
-      const res = await fetch("/api/apps", { cache: "no-store" });
-      if (res.ok) {
-        const j = (await res.json()) as {
-          apps?: SseEcosystemApp[];
-          launcherApps?: SseEcosystemApp[];
-          totalApps?: number;
-        };
-        const pinned = Array.isArray(j.launcherApps)
-          ? j.launcherApps.slice(0, 6)
-          : Array.isArray(j.apps)
-            ? j.apps.slice(0, 6)
-            : [];
-        setLauncherApps(pinned);
-        setTotalApps(
-          typeof j.totalApps === "number"
-            ? j.totalApps
-            : Array.isArray(j.apps)
-              ? j.apps.length
-              : pinned.length
-        );
+      const data = await fetchLauncherAppsShared();
+      if (data) {
+        setLauncherApps(data.pinned);
+        setTotalApps(data.totalApps);
       }
-    } catch {
-      /* ignore transient errors */
     } finally {
       setLoaded(true);
     }
   }, []);
-
-  useEffect(() => {
-    void loadApps();
-  }, [loadApps]);
 
   useEffect(() => {
     if (!open) return;

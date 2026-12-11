@@ -387,37 +387,55 @@ export function normalizeBadgeSlug(input: string): string {
     .slice(0, 40);
 }
 
-let defaultBadgesSeeded = false;
+let defaultBadgesSeedPromise: Promise<void> | null = null;
+let cachedBadges: { data: BadgeDefinition[]; expiresAt: number } | null = null;
+const BADGES_CACHE_TTL_MS = 60_000;
+
+export function invalidateBadgesCache(): void {
+  cachedBadges = null;
+}
 
 export async function ensureDefaultBadges(): Promise<void> {
-  if (defaultBadgesSeeded) return;
-  const { badges } = await getAuthCollections();
-  const now = new Date();
-  for (const b of SYSTEM_AUTO_BADGES) {
-    await badges.updateOne(
-      { slug: b.slug },
-      {
-        $setOnInsert: {
-          slug: b.slug,
-          name: b.name,
-          description: b.description,
-          howToEarn: b.howToEarn,
-          icon: b.icon,
-          imageUrl: b.imageUrl,
-          color: b.color,
-          rarity: b.rarity,
-          category: b.category,
-          isAuto: b.isAuto,
-          isSystem: b.isSystem,
-          isLegacy: b.isLegacy,
-          createdAt: now,
-          updatedAt: now,
-        },
-      },
-      { upsert: true }
-    );
+  if (!defaultBadgesSeedPromise) {
+    defaultBadgesSeedPromise = (async () => {
+      const { badges } = await getAuthCollections();
+      const now = new Date();
+      await badges.bulkWrite(
+        SYSTEM_AUTO_BADGES.map((b) => ({
+          updateOne: {
+            filter: { slug: b.slug },
+            update: {
+              $setOnInsert: {
+                slug: b.slug,
+                name: b.name,
+                description: b.description,
+                howToEarn: b.howToEarn,
+                icon: b.icon,
+                imageUrl: b.imageUrl,
+                color: b.color,
+                rarity: b.rarity,
+                category: b.category,
+                isAuto: b.isAuto,
+                isSystem: b.isSystem,
+                isLegacy: b.isLegacy,
+                createdAt: now,
+                updatedAt: now,
+              },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false }
+      );
+      await badges
+        .createIndex({ slug: 1 }, { name: "badges_slug_unique", unique: true })
+        .catch(() => {});
+    })().catch((err) => {
+      defaultBadgesSeedPromise = null;
+      throw err;
+    });
   }
-  defaultBadgesSeeded = true;
+  await defaultBadgesSeedPromise;
 }
 
 const RARITY_ORDER: Record<BadgeRarity, number> = {
@@ -429,12 +447,15 @@ const RARITY_ORDER: Record<BadgeRarity, number> = {
 };
 
 export async function listAllBadges(): Promise<BadgeDefinition[]> {
+  if (cachedBadges && Date.now() < cachedBadges.expiresAt) {
+    return cachedBadges.data;
+  }
   await ensureDefaultBadges();
   const { badges } = await getAuthCollections();
   const docs = await badges.find({}).sort({ createdAt: 1 }).toArray();
   const defaultsMap = new Map(SYSTEM_AUTO_BADGES.map((b) => [b.slug, b]));
 
-  return docs
+  const data = docs
     .map((d) => {
       const slug = String(d.slug);
       const fallback = defaultsMap.get(slug);
@@ -474,6 +495,9 @@ export async function listAllBadges(): Promise<BadgeDefinition[]> {
         (RARITY_ORDER[b.rarity] || 0) - (RARITY_ORDER[a.rarity] || 0) ||
         a.name.localeCompare(b.name)
     );
+
+  cachedBadges = { data, expiresAt: Date.now() + BADGES_CACHE_TTL_MS };
+  return data;
 }
 
 export async function resolveUserBadges(input: {

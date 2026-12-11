@@ -25,46 +25,64 @@ export function normalizeScopeSlug(input: string): string {
     .slice(0, 64);
 }
 
-let defaultScopesSeeded = false;
+let defaultScopesSeedPromise: Promise<void> | null = null;
 let cachedActiveSlugs: { slugs: string[]; expiresAt: number } | null = null;
+const cachedScopeLists = new Map<
+  string,
+  { data: OAuthScopeDefinition[]; expiresAt: number }
+>();
+const SCOPES_CACHE_TTL_MS = 60_000;
 
 export function invalidateScopesCache(): void {
   cachedActiveSlugs = null;
+  cachedScopeLists.clear();
 }
 
 export async function ensureDefaultScopes(): Promise<void> {
-  if (defaultScopesSeeded) return;
-  const { oauthScopes } = await getAuthCollections();
-  const now = new Date();
-  for (const def of SYSTEM_DEFAULT_SCOPES) {
-    await oauthScopes.updateOne(
-      { slug: def.slug },
-      {
-        $setOnInsert: {
-          slug: def.slug,
-          title: def.title,
-          description: def.description,
-          category: def.category,
-          icon: def.icon,
-          color: def.color,
-          sensitivity: def.sensitivity,
-          claims: def.claims,
-          endpoints: def.endpoints,
-          usageExample: def.usageExample,
-          enabled: def.enabled,
-          isSystem: true,
-          sortOrder: def.sortOrder,
-          createdAt: now,
-          updatedAt: now,
-        },
-      },
-      { upsert: true }
-    );
+  if (!defaultScopesSeedPromise) {
+    defaultScopesSeedPromise = (async () => {
+      const { oauthScopes } = await getAuthCollections();
+      const now = new Date();
+      await oauthScopes.bulkWrite(
+        SYSTEM_DEFAULT_SCOPES.map((def) => ({
+          updateOne: {
+            filter: { slug: def.slug },
+            update: {
+              $setOnInsert: {
+                slug: def.slug,
+                title: def.title,
+                description: def.description,
+                category: def.category,
+                icon: def.icon,
+                color: def.color,
+                sensitivity: def.sensitivity,
+                claims: def.claims,
+                endpoints: def.endpoints,
+                usageExample: def.usageExample,
+                enabled: def.enabled,
+                isSystem: true,
+                sortOrder: def.sortOrder,
+                createdAt: now,
+                updatedAt: now,
+              },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false }
+      );
+      await oauthScopes
+        .createIndex(
+          { slug: 1 },
+          { name: "oauth_scopes_slug_unique", unique: true }
+        )
+        .catch(() => {});
+    })().catch((err) => {
+      defaultScopesSeedPromise = null;
+      throw err;
+    });
   }
-  await oauthScopes
-    .createIndex({ slug: 1 }, { name: "oauth_scopes_slug_unique", unique: true })
-    .catch(() => {});
-  defaultScopesSeeded = true;
+  await defaultScopesSeedPromise;
 }
 
 function serializeScopeDoc(doc: Document): OAuthScopeDefinition {
@@ -103,6 +121,12 @@ export async function listAllScopes(opts?: {
   includeDisabled?: boolean;
   includeAppUsage?: boolean;
 }): Promise<OAuthScopeDefinition[]> {
+  const cacheKey = `${opts?.includeDisabled ? "1" : "0"}:${opts?.includeAppUsage ? "1" : "0"}`;
+  const hit = cachedScopeLists.get(cacheKey);
+  if (hit && Date.now() < hit.expiresAt) {
+    return hit.data;
+  }
+
   await ensureDefaultScopes();
   const { oauthScopes, oauthClients } = await getAuthCollections();
 
@@ -151,18 +175,22 @@ export async function listAllScopes(opts?: {
     }
 
     for (const sc of scopes) {
-      const hit = usageMap.get(sc.slug);
-      sc.usedByCount = hit?.count || 0;
-      sc.usedByApps = hit?.apps || [];
+      const usageHit = usageMap.get(sc.slug);
+      sc.usedByCount = usageHit?.count || 0;
+      sc.usedByApps = usageHit?.apps || [];
     }
   }
 
+  cachedScopeLists.set(cacheKey, {
+    data: scopes,
+    expiresAt: Date.now() + SCOPES_CACHE_TTL_MS,
+  });
   return scopes;
 }
 
 /**
  * Returns active scope slugs from MongoDB (always ensuring `openid` is included).
- * Cached in-memory for 20s and cleared immediately whenever Scope Studio saves changes.
+ * Cached in-memory for 60s and cleared immediately whenever Scope Studio saves changes.
  */
 export async function getActiveScopeSlugs(): Promise<string[]> {
   if (cachedActiveSlugs && Date.now() < cachedActiveSlugs.expiresAt) {
@@ -176,7 +204,7 @@ export async function getActiveScopeSlugs(): Promise<string[]> {
       if (s.slug) set.add(s.slug);
     }
     const slugs = Array.from(set);
-    cachedActiveSlugs = { slugs, expiresAt: Date.now() + 20_000 };
+    cachedActiveSlugs = { slugs, expiresAt: Date.now() + SCOPES_CACHE_TTL_MS };
     return slugs;
   } catch {
     return SYSTEM_DEFAULT_SCOPES.map((s) => s.slug);

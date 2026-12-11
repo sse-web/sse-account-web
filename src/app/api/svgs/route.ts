@@ -16,6 +16,11 @@ export async function GET(req: Request) {
 
   return NextResponse.json(
     { svgs },
-    { status: 200, headers: { "Cache-Control": "no-store" } }
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+      },
+    }
   );
 }

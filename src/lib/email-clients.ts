@@ -109,17 +109,29 @@ async function ensureEmailLogTtlIndex(): Promise<void> {
     emailLogTtlPromise = (async () => {
       try {
         const { emailApiLogs, emailClients } = await getAuthCollections();
-        await emailApiLogs.createIndex(
-          { createdAt: 1 },
-          {
-            name: "email_api_logs_ttl_7d",
-            expireAfterSeconds: EMAIL_LOG_RETENTION_SECONDS,
-          }
-        );
-        await emailClients.createIndex(
-          { clientId: 1 },
-          { name: "email_clients_clientId_unique", unique: true }
-        );
+        await Promise.all([
+          emailApiLogs
+            .createIndex(
+              { createdAt: 1 },
+              {
+                name: "email_api_logs_ttl_7d",
+                expireAfterSeconds: EMAIL_LOG_RETENTION_SECONDS,
+              }
+            )
+            .catch(() => {}),
+          emailApiLogs
+            .createIndex(
+              { clientId: 1, createdAt: -1 },
+              { name: "email_api_logs_client_created" }
+            )
+            .catch(() => {}),
+          emailClients
+            .createIndex(
+              { clientId: 1 },
+              { name: "email_clients_clientId_unique", unique: true }
+            )
+            .catch(() => {}),
+        ]);
       } catch {
         /* index may already exist */
       }
@@ -240,21 +252,20 @@ export async function recordEmailApiDelivery(entry: {
     await ensureEmailLogTtlIndex();
     const { emailApiLogs, emailClients } = await getAuthCollections();
     const now = new Date();
-    const cutoff = new Date(now.getTime() - EMAIL_LOG_RETENTION_SECONDS * 1000);
-
-    await emailApiLogs.insertOne({
-      ...entry,
-      createdAt: now,
-    });
-
-    if (entry.ok) {
-      await emailClients.updateOne(
-        { clientId: entry.clientId },
-        { $inc: { sentCount: 1 }, $set: { lastUsedAt: now } }
-      );
-    }
-
-    await emailApiLogs.deleteMany({ createdAt: { $lte: cutoff } });
+    await Promise.all([
+      emailApiLogs.insertOne({
+        ...entry,
+        createdAt: now,
+      }),
+      ...(entry.ok
+        ? [
+            emailClients.updateOne(
+              { clientId: entry.clientId },
+              { $inc: { sentCount: 1 }, $set: { lastUsedAt: now } }
+            ),
+          ]
+        : []),
+    ]);
   } catch {
     /* non-fatal */
   }

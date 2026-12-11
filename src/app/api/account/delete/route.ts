@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { Document, Filter } from "mongodb";
 import { z } from "zod";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import {
   getAuthCollections,
   logSecurityEvent,
@@ -27,7 +27,7 @@ const deleteSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   if (ctx.impersonation?.active) {
@@ -67,13 +67,15 @@ export async function POST(req: Request) {
         $set: { updatedAt: new Date() },
       }
     );
-    await logSecurityEvent({
-      userId: ctx.userId,
-      action: "deletion_cancelled",
-      title: "Cancelled Scheduled Deletion",
-      detail: "Your SSE account will remain active.",
-      status: "success",
-    });
+    after(() =>
+      logSecurityEvent({
+        userId: ctx.userId,
+        action: "deletion_cancelled",
+        title: "Cancelled Scheduled Deletion",
+        detail: "Your SSE account will remain active.",
+        status: "success",
+      })
+    );
     return NextResponse.json({ ok: true, mode: "cancel" });
   }
 
@@ -106,39 +108,41 @@ export async function POST(req: Request) {
       }
     );
 
-    await logSecurityEvent({
-      userId: ctx.userId,
-      action: "deletion_scheduled",
-      title: "Account Scheduled for Deletion (14 Days)",
-      detail: `Scheduled permanent removal after ${deleteAfter.toDateString()}. Sign back in anytime to cancel.`,
-      status: "warning",
-    });
+    after(async () => {
+      await logSecurityEvent({
+        userId: ctx.userId,
+        action: "deletion_scheduled",
+        title: "Account Scheduled for Deletion (14 Days)",
+        detail: `Scheduled permanent removal after ${deleteAfter.toDateString()}. Sign back in anytime to cancel.`,
+        status: "warning",
+      });
 
-    if (
-      ctx.email &&
-      !ctx.email.endsWith(".sse-world.local") &&
-      isEmailProviderConfigured()
-    ) {
-      const html = buildAppEmailHtml({
-        appName: SITE_SETTINGS.siteName,
-        template: {
-          heading: "Account Deletion Scheduled (14-Day Grace Period)",
-          message: `Hi ${ctx.name},
+      if (
+        ctx.email &&
+        !ctx.email.endsWith(".sse-world.local") &&
+        isEmailProviderConfigured()
+      ) {
+        const html = buildAppEmailHtml({
+          appName: SITE_SETTINGS.siteName,
+          template: {
+            heading: "Account Deletion Scheduled (14-Day Grace Period)",
+            message: `Hi ${ctx.name},
 
 Your ${SITE_SETTINGS.siteName} profile is scheduled for permanent deletion on ${deleteAfter.toUTCString()}.
 
 Changed your mind? Simply sign back into ${SITE_SETTINGS.siteName} before that date and your deletion request will be automatically cancelled.`,
-          accentColor: "#f43f5e",
-        },
-      });
-      await sendAppEmail({
-        fromName: SITE_SETTINGS.siteName,
-        to: [ctx.email],
-        subject: `${SITE_SETTINGS.siteName}: Account Deletion Scheduled`,
-        html,
-        purpose: "account:deletion-scheduled",
-      }).catch(() => {});
-    }
+            accentColor: "#f43f5e",
+          },
+        });
+        await sendAppEmail({
+          fromName: SITE_SETTINGS.siteName,
+          to: [ctx.email],
+          subject: `${SITE_SETTINGS.siteName}: Account Deletion Scheduled`,
+          html,
+          purpose: "account:deletion-scheduled",
+        }).catch(() => {});
+      }
+    });
 
     return NextResponse.json({
       ok: true,

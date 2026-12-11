@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import type { Document, Filter } from "mongodb";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections, serializeDoc, userIdFilter } from "@/lib/mongodb";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { sessions } = await getAuthCollections();
@@ -34,7 +34,7 @@ export async function GET() {
 }
 
 export async function DELETE(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);

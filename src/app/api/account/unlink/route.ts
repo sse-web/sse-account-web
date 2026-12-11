@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { Document, Filter } from "mongodb";
 import { z } from "zod";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import {
   getAuthCollections,
   logSecurityEvent,
@@ -17,7 +17,7 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -63,25 +63,28 @@ export async function POST(req: Request) {
     );
   }
 
-  await accounts.deleteMany({ userId: idMatch, providerId });
-
   const unsetFields =
     providerId === "discord"
       ? { discordId: null, discordUsername: null }
       : { githubId: null, githubUsername: null };
 
-  await users.updateOne(
-    userDocMatch(ctx.userId) as unknown as Filter<Document>,
-    { $set: { ...unsetFields, updatedAt: new Date() } }
-  );
+  await Promise.all([
+    accounts.deleteMany({ userId: idMatch, providerId }),
+    users.updateOne(
+      userDocMatch(ctx.userId) as unknown as Filter<Document>,
+      { $set: { ...unsetFields, updatedAt: new Date() } }
+    ),
+  ]);
 
-  await logSecurityEvent({
-    userId: ctx.userId,
-    action: "social_unlinked",
-    title: `${providerId === "discord" ? "Discord" : "GitHub"} Account Unlinked`,
-    detail: `Disconnected ${providerId} from SSE profile`,
-    status: "warning",
-  });
+  after(() =>
+    logSecurityEvent({
+      userId: ctx.userId,
+      action: "social_unlinked",
+      title: `${providerId === "discord" ? "Discord" : "GitHub"} Account Unlinked`,
+      detail: `Disconnected ${providerId} from SSE profile`,
+      status: "warning",
+    })
+  );
 
   return NextResponse.json({ ok: true });
 }

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { getAuthSession, getConnectedAppsForUser } from "@/lib/session";
+import { getStrictAuthSession, getConnectedAppsForUser } from "@/lib/session";
 import { getAuthCollections, serializeDoc, userIdFilter } from "@/lib/mongodb";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { securityLogs } = await getAuthCollections();

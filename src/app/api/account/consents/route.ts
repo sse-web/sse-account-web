@@ -1,6 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { Document, Filter } from "mongodb";
-import { getAuthSession, getConnectedAppsForUser } from "@/lib/session";
+import {
+  getAuthSession,
+  getConnectedAppsForUser,
+  getStrictAuthSession,
+} from "@/lib/session";
 import {
   getAuthCollections,
   logSecurityEvent,
@@ -42,7 +46,7 @@ export async function GET() {
 }
 
 export async function DELETE(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
@@ -74,13 +78,15 @@ export async function DELETE(req: Request) {
     oauthRefreshTokens.deleteMany(filter),
   ]);
 
-  await logSecurityEvent({
-    userId: ctx.userId,
-    action: "app_revoked",
-    title: "Revoked Connected App",
-    detail: `Removed OAuth tokens & consent for client ${clientId}`,
-    status: "warning",
-  });
+  after(() =>
+    logSecurityEvent({
+      userId: ctx.userId,
+      action: "app_revoked",
+      title: "Revoked Connected App",
+      detail: `Removed OAuth tokens & consent for client ${clientId}`,
+      status: "warning",
+    })
+  );
 
   return NextResponse.json({ ok: true });
 }

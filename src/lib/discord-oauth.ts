@@ -1,6 +1,11 @@
 import { getAuthCollections, userIdFilter } from "./mongodb";
 
 const DISCORD_API = "https://discord.com/api/v10";
+const DISCORD_GUILDS_CACHE_TTL_MS = 60_000;
+const discordGuildsCache = new Map<
+  string,
+  { guilds: DiscordUserGuild[]; expiresAt: number }
+>();
 
 export interface DiscordUserGuild {
   id: string;
@@ -50,6 +55,7 @@ export async function getValidDiscordAccessToken(
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString(),
       cache: "no-store",
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return accessToken || null;
 
@@ -81,16 +87,30 @@ export async function getValidDiscordAccessToken(
 export async function fetchDiscordGuildsForUser(
   userId: string
 ): Promise<DiscordUserGuild[]> {
+  const cached = discordGuildsCache.get(userId);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.guilds;
+  }
+
   const token = await getValidDiscordAccessToken(userId);
   if (!token) return [];
   try {
     const res = await fetch(`${DISCORD_API}/users/@me/guilds`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data) ? (data as DiscordUserGuild[]) : [];
+    const guilds = Array.isArray(data) ? (data as DiscordUserGuild[]) : [];
+    if (discordGuildsCache.size > 500) {
+      discordGuildsCache.clear();
+    }
+    discordGuildsCache.set(userId, {
+      guilds,
+      expiresAt: Date.now() + DISCORD_GUILDS_CACHE_TTL_MS,
+    });
+    return guilds;
   } catch {
     return [];
   }

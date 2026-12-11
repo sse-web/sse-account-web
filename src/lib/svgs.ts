@@ -78,25 +78,48 @@ function serializeSvgDoc(doc: Document): SvgAssetDefinition {
   });
 }
 
-let svgIndexReady = false;
+let svgIndexPromise: Promise<void> | null = null;
+let cachedSvgs: { data: SvgAssetDefinition[]; expiresAt: number } | null = null;
+const SVGS_CACHE_TTL_MS = 60_000;
+
+export function invalidateSvgsCache(): void {
+  cachedSvgs = null;
+}
 
 async function ensureSvgIndexes(): Promise<void> {
-  if (svgIndexReady) return;
+  if (!svgIndexPromise) {
+    svgIndexPromise = (async () => {
+      const { svgAssets } = await getAuthCollections();
+      await svgAssets
+        .createIndex(
+          { slug: 1 },
+          { name: "svg_assets_slug_unique", unique: true }
+        )
+        .catch(() => {});
+    })().catch(() => {
+      svgIndexPromise = null;
+    });
+  }
+  await svgIndexPromise;
+}
+
+async function loadAllSvgAssetsCached(): Promise<SvgAssetDefinition[]> {
+  if (cachedSvgs && Date.now() < cachedSvgs.expiresAt) {
+    return cachedSvgs.data;
+  }
+  await ensureSvgIndexes();
   const { svgAssets } = await getAuthCollections();
-  await svgAssets
-    .createIndex({ slug: 1 }, { name: "svg_assets_slug_unique", unique: true })
-    .catch(() => {});
-  svgIndexReady = true;
+  const docs = await svgAssets.find({}).sort({ name: 1, slug: 1 }).toArray();
+  const data = docs.map(serializeSvgDoc);
+  cachedSvgs = { data, expiresAt: Date.now() + SVGS_CACHE_TTL_MS };
+  return data;
 }
 
 export async function listSvgAssets(opts?: {
   page?: SvgPageTarget | null;
   query?: string | null;
 }): Promise<SvgAssetDefinition[]> {
-  await ensureSvgIndexes();
-  const { svgAssets } = await getAuthCollections();
-  const docs = await svgAssets.find({}).sort({ name: 1, slug: 1 }).toArray();
-  let items = docs.map(serializeSvgDoc);
+  let items = await loadAllSvgAssetsCached();
 
   if (opts?.page && VALID_PAGE_TARGETS.has(opts.page)) {
     items = items.filter((item) => !item.excludedPages.includes(opts.page!));

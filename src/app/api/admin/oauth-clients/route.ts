@@ -3,10 +3,11 @@ import { headers } from "next/headers";
 import crypto from "crypto";
 import { z } from "zod";
 import { getLiveAuth } from "@/lib/auth";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections, serializeDoc } from "@/lib/mongodb";
 import { SITE_SETTINGS } from "@/lib/site-settings";
 import { hasPermission } from "@/lib/roles";
+import { invalidateScopesCache } from "@/lib/scopes";
 
 const createClientSchema = z.object({
   name: z.string().min(2).max(100),
@@ -40,7 +41,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "oauth:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -69,7 +70,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "oauth:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -132,6 +133,7 @@ export async function POST(req: Request) {
       );
     }
 
+    invalidateScopesCache();
     return NextResponse.json({ ok: true, client: created }, { status: 201 });
   } catch (err) {
     console.error("Failed to create OAuth client:", err);
@@ -148,7 +150,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "oauth:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -218,6 +220,7 @@ export async function PATCH(req: Request) {
   }
 
   await oauthClients.updateOne({ clientId }, { $set: updates });
+  invalidateScopesCache();
 
   return NextResponse.json({
     ok: true,
@@ -227,7 +230,7 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "oauth:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -237,7 +240,10 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "clientId is required." }, { status: 400 });
   }
   const { oauthClients, oauthConsents } = await getAuthCollections();
-  await oauthClients.deleteOne({ clientId });
-  await oauthConsents.deleteMany({ clientId });
+  await Promise.all([
+    oauthClients.deleteOne({ clientId }),
+    oauthConsents.deleteMany({ clientId }),
+  ]);
+  invalidateScopesCache();
   return NextResponse.json({ ok: true });
 }

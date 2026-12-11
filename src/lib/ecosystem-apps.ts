@@ -89,20 +89,43 @@ function serializeAppDoc(doc: Document): SseEcosystemApp | null {
   });
 }
 
-let appsIndexReady = false;
+let appsIndexPromise: Promise<void> | null = null;
+const cachedAppsMap = new Map<
+  string,
+  { data: SseEcosystemApp[]; expiresAt: number }
+>();
+const APPS_CACHE_TTL_MS = 60_000;
+
+export function invalidateAppsCache(): void {
+  cachedAppsMap.clear();
+}
 
 async function ensureAppsIndex(): Promise<void> {
-  if (appsIndexReady) return;
-  const { studioApps } = await getAuthCollections();
-  await studioApps
-    .createIndex({ slug: 1 }, { name: "studio_apps_slug_unique", unique: true })
-    .catch(() => {});
-  appsIndexReady = true;
+  if (!appsIndexPromise) {
+    appsIndexPromise = (async () => {
+      const { studioApps } = await getAuthCollections();
+      await studioApps
+        .createIndex(
+          { slug: 1 },
+          { name: "studio_apps_slug_unique", unique: true }
+        )
+        .catch(() => {});
+    })().catch(() => {
+      appsIndexPromise = null;
+    });
+  }
+  await appsIndexPromise;
 }
 
 export async function getSseEcosystemApps(opts?: {
   includeDisabled?: boolean;
 }): Promise<SseEcosystemApp[]> {
+  const key = opts?.includeDisabled ? "all" : "enabled";
+  const hit = cachedAppsMap.get(key);
+  if (hit && Date.now() < hit.expiresAt) {
+    return hit.data;
+  }
+
   try {
     await ensureAppsIndex();
     const { studioApps } = await getAuthCollections();
@@ -112,9 +135,11 @@ export async function getSseEcosystemApps(opts?: {
       .sort({ sortOrder: 1, createdAt: 1 })
       .toArray();
 
-    return docs
+    const data = docs
       .map(serializeAppDoc)
       .filter((a): a is SseEcosystemApp => a !== null);
+    cachedAppsMap.set(key, { data, expiresAt: Date.now() + APPS_CACHE_TTL_MS });
+    return data;
   } catch {
     return [];
   }

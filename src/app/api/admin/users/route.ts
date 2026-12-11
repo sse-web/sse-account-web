@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { Document, Filter } from "mongodb";
 import { z } from "zod";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import {
   getAuthCollections,
   logSecurityEvent,
@@ -59,7 +59,7 @@ const updateUserSchema = z.object({
 });
 
 export async function GET(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "users:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -94,23 +94,39 @@ export async function GET(req: Request) {
     .limit(60)
     .toArray();
 
+  const allUserIds = rows.flatMap((u) => [String(u.id || u._id), String(u._id)]);
+  const sessionCountsRaw =
+    allUserIds.length > 0
+      ? await sessions
+          .aggregate([
+            { $match: { userId: userIdFilter(...allUserIds) } },
+            { $group: { _id: { $toString: "$userId" }, count: { $sum: 1 } } },
+          ])
+          .toArray()
+          .catch(() => [])
+      : [];
+
+  const sessionCountMap = new Map<string, number>(
+    sessionCountsRaw.map((s) => [String(s._id), Number(s.count || 0)])
+  );
+
   const resolvedUsers = await Promise.all(
     rows.map(async (u) => {
       const discordId = typeof u.discordId === "string" ? u.discordId : null;
       const githubId = typeof u.githubId === "string" ? u.githubId : null;
       const email = typeof u.email === "string" ? u.email : "";
       const uid = String(u.id || u._id);
+      const oidStr = String(u._id);
+      const activeSessionCount =
+        uid === oidStr
+          ? sessionCountMap.get(uid) || 0
+          : (sessionCountMap.get(uid) || 0) + (sessionCountMap.get(oidStr) || 0);
 
-      const [roleState, activeSessionCount] = await Promise.all([
-        resolveUserRolesAndPermissions({
-          storedRoles: u.roles,
-          discordId,
-          email,
-        }),
-        sessions
-          .countDocuments({ userId: userIdFilter(uid, String(u._id)) })
-          .catch(() => 0),
-      ]);
+      const roleState = await resolveUserRolesAndPermissions({
+        storedRoles: u.roles,
+        discordId,
+        email,
+      });
 
       const badgeState = await resolveUserBadges({
         storedBadges: u.badges,
@@ -162,17 +178,20 @@ export async function GET(req: Request) {
     })
   );
 
-  return NextResponse.json({
-    users: resolvedUsers,
-    availableRoles,
-    availableBadges,
-    canVerify: canVerifyUsers(ctx),
-    canImpersonate: Boolean(ctx.isAdmin || ctx.isHead || ctx.isOwner),
-  });
+  return NextResponse.json(
+    {
+      users: resolvedUsers,
+      availableRoles,
+      availableBadges,
+      canVerify: canVerifyUsers(ctx),
+      canImpersonate: Boolean(ctx.isAdmin || ctx.isHead || ctx.isOwner),
+    },
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
 }
 
 export async function PATCH(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "users:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -207,13 +226,15 @@ export async function PATCH(req: Request) {
     const mod = parsed.data.moderation;
     if (mod.action === "revoke_sessions") {
       const res = await sessions.deleteMany(targetFilter);
-      await logSecurityEvent({
-        userId: targetUid,
-        action: "admin_sessions_revoked",
-        title: "Sessions Revoked by Admin",
-        detail: `${ctx.name} signed out ${res.deletedCount} active session(s).`,
-        status: "warning",
-      });
+      after(() =>
+        logSecurityEvent({
+          userId: targetUid,
+          action: "admin_sessions_revoked",
+          title: "Sessions Revoked by Admin",
+          detail: `${ctx.name} signed out ${res.deletedCount} active session(s).`,
+          status: "warning",
+        })
+      );
       return NextResponse.json({ ok: true, revokedCount: res.deletedCount });
     }
 
@@ -256,13 +277,15 @@ export async function PATCH(req: Request) {
         }
       );
       await sessions.deleteMany(targetFilter);
-      await logSecurityEvent({
-        userId: targetUid,
-        action: "admin_banned",
-        title: "Account Suspended by Admin",
-        detail: (mod.reason || "").trim() || "Suspended by SSE Administrator.",
-        status: "warning",
-      });
+      after(() =>
+        logSecurityEvent({
+          userId: targetUid,
+          action: "admin_banned",
+          title: "Account Suspended by Admin",
+          detail: (mod.reason || "").trim() || "Suspended by SSE Administrator.",
+          status: "warning",
+        })
+      );
       return NextResponse.json({ ok: true });
     }
 
@@ -282,13 +305,15 @@ export async function PATCH(req: Request) {
           },
         }
       );
-      await logSecurityEvent({
-        userId: targetUid,
-        action: "admin_unbanned",
-        title: "Account Suspension Lifted",
-        detail: `Reinstated by ${ctx.name}.`,
-        status: "success",
-      });
+      after(() =>
+        logSecurityEvent({
+          userId: targetUid,
+          action: "admin_unbanned",
+          title: "Account Suspension Lifted",
+          detail: `Reinstated by ${ctx.name}.`,
+          status: "success",
+        })
+      );
       return NextResponse.json({ ok: true });
     }
   }

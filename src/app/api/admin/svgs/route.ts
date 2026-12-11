@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections } from "@/lib/mongodb";
 import { canAccessStudio } from "@/lib/roles";
 import {
+  invalidateSvgsCache,
   listSvgAssets,
   normalizeSvgSlug,
   sanitizeSvgMarkup,
@@ -32,7 +33,7 @@ const patchSvgSchema = z.object({
 });
 
 export async function GET() {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canAccessStudio(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -41,7 +42,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canAccessStudio(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -91,11 +92,12 @@ export async function POST(req: Request) {
     updatedAt: now,
   });
 
+  invalidateSvgsCache();
   return NextResponse.json({ ok: true, slug }, { status: 201, headers: NO_CACHE });
 }
 
 export async function PATCH(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canAccessStudio(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -136,11 +138,12 @@ export async function PATCH(req: Request) {
   }
 
   await svgAssets.updateOne({ slug }, { $set: updates });
+  invalidateSvgsCache();
   return NextResponse.json({ ok: true, slug }, { status: 200, headers: NO_CACHE });
 }
 
 export async function DELETE(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canAccessStudio(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -151,5 +154,6 @@ export async function DELETE(req: Request) {
   }
   const { svgAssets } = await getAuthCollections();
   await svgAssets.deleteOne({ slug });
+  invalidateSvgsCache();
   return NextResponse.json({ ok: true }, { status: 200, headers: NO_CACHE });
 }

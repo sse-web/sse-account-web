@@ -13,13 +13,30 @@ import { ScopeIcon } from "@/components/ScopeIcon";
 
 export const dynamic = "force-dynamic";
 
+let cachedIdentityStats: {
+  totalUsers: number;
+  totalApps: number;
+  expiresAt: number;
+} | null = null;
+
 async function getIdentityStats() {
+  if (cachedIdentityStats && Date.now() < cachedIdentityStats.expiresAt) {
+    return {
+      totalUsers: cachedIdentityStats.totalUsers,
+      totalApps: cachedIdentityStats.totalApps,
+    };
+  }
   try {
     const { users, oauthClients } = await getAuthCollections();
     const [totalUsers, totalApps] = await Promise.all([
-      users.countDocuments({}),
-      oauthClients.countDocuments({}),
+      users.estimatedDocumentCount(),
+      oauthClients.estimatedDocumentCount(),
     ]);
+    cachedIdentityStats = {
+      totalUsers,
+      totalApps,
+      expiresAt: Date.now() + 60_000,
+    };
     return { totalUsers, totalApps };
   } catch {
     return { totalUsers: 0, totalApps: 0 };

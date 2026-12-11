@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections } from "@/lib/mongodb";
 import { canAccessStudio } from "@/lib/roles";
 import {
   getSseEcosystemApps,
+  invalidateAppsCache,
   MAX_LAUNCHER_APPS,
   normalizeAppSlug,
 } from "@/lib/ecosystem-apps";
@@ -38,7 +39,7 @@ const patchAppSchema = createAppSchema.partial().extend({
 });
 
 export async function GET() {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canAccessStudio(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -50,7 +51,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canAccessStudio(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -109,6 +110,7 @@ export async function POST(req: Request) {
     updatedAt: now,
   });
 
+  invalidateAppsCache();
   return NextResponse.json(
     {
       ok: true,
@@ -120,7 +122,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canAccessStudio(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -170,11 +172,12 @@ export async function PATCH(req: Request) {
   if (parsed.data.sortOrder !== undefined) updates.sortOrder = parsed.data.sortOrder;
 
   await studioApps.updateOne({ slug }, { $set: updates });
+  invalidateAppsCache();
   return NextResponse.json({ ok: true, slug }, { status: 200, headers: NO_CACHE });
 }
 
 export async function DELETE(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canAccessStudio(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -185,5 +188,6 @@ export async function DELETE(req: Request) {
   }
   const { studioApps } = await getAuthCollections();
   await studioApps.deleteOne({ slug });
+  invalidateAppsCache();
   return NextResponse.json({ ok: true }, { status: 200, headers: NO_CACHE });
 }

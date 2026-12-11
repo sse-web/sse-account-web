@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import {
   authenticateEmailClient,
@@ -170,18 +170,20 @@ export async function POST(req: Request) {
     purpose: `api:${d.tag || "general"}`,
   });
 
-  await recordEmailApiDelivery({
-    clientId: authRes.client.clientId,
-    clientName: authRes.client.name,
-    from: result.from,
-    to: recipients,
-    subject: d.subject,
-    tag: d.tag || "general",
-    ok: result.ok,
-    provider: result.provider,
-    messageId: result.messageId,
-    error: result.error,
-  });
+  after(() =>
+    recordEmailApiDelivery({
+      clientId: authRes.client.clientId,
+      clientName: authRes.client.name,
+      from: result.from,
+      to: recipients,
+      subject: d.subject,
+      tag: d.tag || "general",
+      ok: result.ok,
+      provider: result.provider,
+      messageId: result.messageId,
+      error: result.error,
+    })
+  );
 
   if (!result.ok) {
     return NextResponse.json(

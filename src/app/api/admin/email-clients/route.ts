@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections } from "@/lib/mongodb";
 import { canManageEmailClients } from "@/lib/roles";
 import {
@@ -56,7 +56,7 @@ const patchSchema = z.object({
 });
 
 export async function GET() {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canManageEmailClients(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -82,7 +82,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canManageEmailClients(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -206,7 +206,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canManageEmailClients(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
@@ -259,7 +259,7 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !canManageEmailClients(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }

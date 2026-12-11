@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
+import { after } from "next/server";
 import type { Document, Filter } from "mongodb";
 import { auth } from "./auth";
 import {
@@ -232,6 +234,24 @@ export async function getConnectedAppsForUser(
     .sort((a, b) => a.clientName.localeCompare(b.clientName));
 }
 
+async function countConnectedAppsForUser(
+  ...userIds: Array<string | null | undefined>
+): Promise<number> {
+  const { oauthConsents, oauthAccessTokens, oauthRefreshTokens } =
+    await getAuthCollections();
+  const filter = { userId: userIdFilter(...userIds) };
+  const [cIds, aIds, rIds] = await Promise.all([
+    oauthConsents.distinct("clientId", filter),
+    oauthAccessTokens.distinct("clientId", filter),
+    oauthRefreshTokens.distinct("clientId", filter),
+  ]);
+  const unique = new Set<string>();
+  for (const id of [...cIds, ...aIds, ...rIds]) {
+    if (id) unique.add(String(id));
+  }
+  return unique.size;
+}
+
 async function buildContextForUser(params: {
   targetUserId: string;
   sessionId: string;
@@ -260,12 +280,32 @@ async function buildContextForUser(params: {
     typeof userDoc?.id === "string" ? userDoc.id : null,
   ];
 
-  const [userAccounts, twoFactorDoc, connectedApps, passkeyCount] =
+  const [userAccounts, twoFactorDoc, connectedAppsCount, passkeyCount] =
     await Promise.all([
-      accounts.find({ userId: userIdFilter(...allUserIds) }).toArray(),
-      twoFactors.findOne({ userId: userIdFilter(...allUserIds) }),
-      getConnectedAppsForUser(...allUserIds),
-      passkeys.countDocuments({ userId: userIdFilter(...allUserIds) }).catch(() => 0),
+      accounts
+        .find(
+          { userId: userIdFilter(...allUserIds) },
+          {
+            projection: {
+              _id: 1,
+              id: 1,
+              providerId: 1,
+              accountId: 1,
+              password: 1,
+              accessToken: 1,
+              createdAt: 1,
+            },
+          }
+        )
+        .toArray(),
+      twoFactors.findOne(
+        { userId: userIdFilter(...allUserIds) },
+        { projection: { _id: 1, verified: 1 } }
+      ),
+      countConnectedAppsForUser(...allUserIds),
+      passkeys
+        .countDocuments({ userId: userIdFilter(...allUserIds) })
+        .catch(() => 0),
     ]);
 
   const discordAccount = userAccounts.find((a) => a.providerId === "discord");
@@ -283,58 +323,67 @@ async function buildContextForUser(params: {
       ? userDoc.githubId
       : null;
 
-  let discordUsername =
+  const discordUsername =
     typeof userDoc?.discordUsername === "string" && userDoc.discordUsername
       ? userDoc.discordUsername
       : null;
-  let githubUsername =
+  const githubUsername =
     typeof userDoc?.githubUsername === "string" && userDoc.githubUsername
       ? userDoc.githubUsername
       : null;
 
-  if (!params.impersonation) {
-    const backfill: Record<string, unknown> = {};
-    if (discordId && userDoc && userDoc.discordId !== discordId) {
-      backfill.discordId = discordId;
+  if (!params.impersonation && userDoc) {
+    const immediateBackfill: Record<string, unknown> = {};
+    if (discordId && userDoc.discordId !== discordId) {
+      immediateBackfill.discordId = discordId;
     }
-    if (githubId && userDoc && userDoc.githubId !== githubId) {
-      backfill.githubId = githubId;
+    if (githubId && userDoc.githubId !== githubId) {
+      immediateBackfill.githubId = githubId;
     }
-    if (
+    if (!Array.isArray(userDoc.roles)) {
+      immediateBackfill.roles = ["member"];
+    }
+
+    const needDiscordName = Boolean(
       discordAccount &&
-      !discordUsername &&
-      typeof discordAccount.accessToken === "string"
-    ) {
-      const fetched = await fetchSocialUsername(
-        "discord",
-        discordAccount.accessToken
-      );
-      if (fetched) {
-        discordUsername = fetched;
-        backfill.discordUsername = fetched;
-      }
-    }
-    if (
+        !discordUsername &&
+        typeof discordAccount.accessToken === "string"
+    );
+    const needGithubName = Boolean(
       githubAccount &&
-      !githubUsername &&
-      typeof githubAccount.accessToken === "string"
+        !githubUsername &&
+        typeof githubAccount.accessToken === "string"
+    );
+
+    if (
+      Object.keys(immediateBackfill).length > 0 ||
+      needDiscordName ||
+      needGithubName
     ) {
-      const fetched = await fetchSocialUsername(
-        "github",
-        githubAccount.accessToken
-      );
-      if (fetched) {
-        githubUsername = fetched;
-        backfill.githubUsername = fetched;
+      const targetDocId = userDoc._id;
+      const runBackfill = async () => {
+        const updates: Record<string, unknown> = { ...immediateBackfill };
+        const [dName, gName] = await Promise.all([
+          needDiscordName
+            ? fetchSocialUsername("discord", String(discordAccount!.accessToken))
+            : Promise.resolve(null),
+          needGithubName
+            ? fetchSocialUsername("github", String(githubAccount!.accessToken))
+            : Promise.resolve(null),
+        ]);
+        if (dName) updates.discordUsername = dName;
+        if (gName) updates.githubUsername = gName;
+        if (Object.keys(updates).length > 0) {
+          await users
+            .updateOne({ _id: targetDocId }, { $set: updates })
+            .catch(() => {});
+        }
+      };
+      try {
+        after(runBackfill);
+      } catch {
+        void runBackfill();
       }
-    }
-    if (userDoc && !Array.isArray(userDoc.roles)) {
-      backfill.roles = ["member"];
-    }
-    if (userDoc && Object.keys(backfill).length > 0) {
-      await users
-        .updateOne({ _id: userDoc._id }, { $set: backfill })
-        .catch(() => {});
     }
   }
 
@@ -437,7 +486,7 @@ async function buildContextForUser(params: {
     securityScore,
     linkedProviders,
     linkedAccounts,
-    connectedAppsCount: connectedApps.length,
+    connectedAppsCount,
     role: roleState.primaryRole,
     roles: roleState.roles,
     roleDetails: roleState.roleDetails,
@@ -457,13 +506,15 @@ async function buildContextForUser(params: {
   };
 }
 
-/**
- * Returns the real underlying authenticated user, ignoring any active impersonation cookie.
- */
-export async function getRealAuthSession(): Promise<AuthSessionContext | null> {
+async function loadRealAuthSession(
+  strict: boolean
+): Promise<AuthSessionContext | null> {
   await getMongoClient();
   const hdrs = await headers();
-  const session = await auth.api.getSession({ headers: hdrs });
+  const session = await auth.api.getSession({
+    headers: hdrs,
+    ...(strict ? { query: { disableCookieCache: true } } : {}),
+  });
   if (!session?.user) return null;
 
   return buildContextForUser({
@@ -481,10 +532,23 @@ export async function getRealAuthSession(): Promise<AuthSessionContext | null> {
 }
 
 /**
- * Returns the active session context (including impersonated target if an Admin/Head enabled safe impersonation).
+ * Returns the real underlying authenticated user, deduplicated per render via React cache().
  */
-export async function getAuthSession(): Promise<AuthSessionContext | null> {
-  const realCtx = await getRealAuthSession();
+export const getRealAuthSession = cache(
+  async (): Promise<AuthSessionContext | null> => loadRealAuthSession(false)
+);
+
+/**
+ * Strictly validates the session directly against MongoDB (bypassing cookieCache).
+ * Use on sensitive admin, impersonation, and account security mutations.
+ */
+export async function getStrictRealAuthSession(): Promise<AuthSessionContext | null> {
+  return loadRealAuthSession(true);
+}
+
+async function resolveImpersonation(
+  realCtx: AuthSessionContext | null
+): Promise<AuthSessionContext | null> {
   if (!realCtx) return null;
 
   try {
@@ -515,4 +579,20 @@ export async function getAuthSession(): Promise<AuthSessionContext | null> {
   }
 
   return realCtx;
+}
+
+/**
+ * Returns the active session context (including impersonated target if an Admin/Head enabled safe impersonation),
+ * deduplicated per render via React cache().
+ */
+export const getAuthSession = cache(
+  async (): Promise<AuthSessionContext | null> =>
+    resolveImpersonation(await getRealAuthSession())
+);
+
+/**
+ * Strict live-DB version of getAuthSession() that bypasses cookieCache for zero revocation lag.
+ */
+export async function getStrictAuthSession(): Promise<AuthSessionContext | null> {
+  return resolveImpersonation(await getStrictRealAuthSession());
 }

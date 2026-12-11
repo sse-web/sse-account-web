@@ -21,7 +21,7 @@ export default function PublicAppsPage() {
 
   useEffect(() => {
     setLoading(true);
-    fetch("/api/apps", { cache: "no-store" })
+    fetch("/api/apps")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (Array.isArray(d?.apps)) {

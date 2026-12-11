@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { usePathname } from "next/navigation";
+
 import type { AccountVerification, UserBadgeItem } from "@/lib/badges";
 import type {
   AccountBanInfo,
@@ -93,8 +93,9 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const VISIBILITY_REFRESH_MIN_INTERVAL_MS = 60_000;
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [providers, setProviders] = useState<ConfiguredProviders>({
     discord: true,
@@ -105,6 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
   const [loading, setLoading] = useState(true);
   const inflightRef = useRef<Promise<AuthUser | null> | null>(null);
+  const lastFetchedAtRef = useRef<number>(0);
 
   const fetchMeOnce = useCallback(async (): Promise<{
     ok: boolean;
@@ -149,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setProviders(result.providers);
         }
         if (result.ok) {
+          lastFetchedAtRef.current = Date.now();
           setUser(result.user);
           return result.user;
         }
@@ -171,13 +174,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshUser();
-  }, [pathname, refreshUser]);
+    void refreshUser();
+  }, [refreshUser]);
 
   useEffect(() => {
     function onVisible() {
-      if (document.visibilityState === "visible") {
-        refreshUser();
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastFetchedAtRef.current >= VISIBILITY_REFRESH_MIN_INTERVAL_MS
+      ) {
+        void refreshUser();
       }
     }
     document.addEventListener("visibilitychange", onVisible);

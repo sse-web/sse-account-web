@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { Document, Filter } from "mongodb";
 import { z } from "zod";
-import { getRealAuthSession } from "@/lib/session";
+import { getStrictRealAuthSession } from "@/lib/session";
 import { getAuthCollections, logSecurityEvent, userDocMatch } from "@/lib/mongodb";
 import {
   IMPERSONATION_COOKIE,
@@ -16,7 +16,7 @@ const startSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const realAdmin = await getRealAuthSession();
+  const realAdmin = await getStrictRealAuthSession();
   if (!realAdmin || !realAdmin.isAdmin) {
     return NextResponse.json(
       { error: "Only SSE Admins and Heads can impersonate users." },
@@ -49,13 +49,15 @@ export async function POST(req: Request) {
   const token = createImpersonationToken(realAdmin.userId, targetId);
   const isProd = process.env.NODE_ENV === "production";
 
-  await logSecurityEvent({
-    userId: targetId,
-    action: "admin_impersonation_started",
-    title: "Support Impersonation Session",
-    detail: `Admin ${realAdmin.name} (${realAdmin.email}) opened a support preview session.`,
-    status: "warning",
-  });
+  after(() =>
+    logSecurityEvent({
+      userId: targetId,
+      action: "admin_impersonation_started",
+      title: "Support Impersonation Session",
+      detail: `Admin ${realAdmin.name} (${realAdmin.email}) opened a support preview session.`,
+      status: "warning",
+    })
+  );
 
   const res = NextResponse.json({
     ok: true,

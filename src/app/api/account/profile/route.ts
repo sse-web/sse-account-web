@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Document, Filter } from "mongodb";
 import { z } from "zod";
-import { getAuthSession } from "@/lib/session";
+import { getAuthSession, getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections, userDocMatch, userIdFilter } from "@/lib/mongodb";
 import { BANNER_PRESETS } from "@/lib/account-features";
 
@@ -78,7 +78,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json().catch(() => null);

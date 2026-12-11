@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections } from "@/lib/mongodb";
 import { hasPermission } from "@/lib/roles";
 import {
   BADGE_ICON_OPTIONS,
   ensureDefaultBadges,
+  invalidateBadgesCache,
   listAllBadges,
   normalizeBadgeSlug,
 } from "@/lib/badges";
@@ -62,7 +63,7 @@ const patchBadgeSchema = z.object({
 });
 
 export async function GET() {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "roles:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -75,7 +76,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "roles:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -122,11 +123,12 @@ export async function POST(req: Request) {
     updatedAt: now,
   });
 
+  invalidateBadgesCache();
   return NextResponse.json({ ok: true, slug }, { status: 201 });
 }
 
 export async function PATCH(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "roles:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -162,11 +164,12 @@ export async function PATCH(req: Request) {
   if (parsed.data.isLegacy !== undefined) updates.isLegacy = parsed.data.isLegacy;
 
   await badges.updateOne({ slug }, { $set: updates });
+  invalidateBadgesCache();
   return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "roles:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -189,7 +192,10 @@ export async function DELETE(req: Request) {
     );
   }
 
-  await badges.deleteOne({ slug });
-  await users.updateMany({}, { $pull: { badges: slug, pinnedBadges: slug } as never });
+  await Promise.all([
+    badges.deleteOne({ slug }),
+    users.updateMany({}, { $pull: { badges: slug, pinnedBadges: slug } as never }),
+  ]);
+  invalidateBadgesCache();
   return NextResponse.json({ ok: true });
 }

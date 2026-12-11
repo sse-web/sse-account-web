@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuthSession } from "@/lib/session";
+import { getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections } from "@/lib/mongodb";
 import {
   AVAILABLE_PERMISSIONS,
   ensureDefaultRoles,
   hasPermission,
+  invalidateRolesCache,
   listAllRoles,
   normalizeRoleSlug,
 } from "@/lib/roles";
@@ -41,7 +42,7 @@ const patchRoleSchema = z.object({
 });
 
 export async function GET() {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "roles:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -75,7 +76,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "roles:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -129,11 +130,12 @@ export async function POST(req: Request) {
     updatedAt: now,
   });
 
+  invalidateRolesCache();
   return NextResponse.json({ ok: true, slug }, { status: 201 });
 }
 
 export async function PATCH(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "roles:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -178,11 +180,12 @@ export async function PATCH(req: Request) {
   }
 
   await roles.updateOne({ slug }, { $set: updates });
+  invalidateRolesCache();
   return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(req: Request) {
-  const ctx = await getAuthSession();
+  const ctx = await getStrictAuthSession();
   if (!ctx || !hasPermission(ctx, "roles:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -205,8 +208,11 @@ export async function DELETE(req: Request) {
     );
   }
 
-  await roles.deleteOne({ slug });
-  await users.updateMany({}, { $pull: { roles: slug } as never });
+  await Promise.all([
+    roles.deleteOne({ slug }),
+    users.updateMany({}, { $pull: { roles: slug } as never }),
+  ]);
+  invalidateRolesCache();
 
   return NextResponse.json({ ok: true });
 }

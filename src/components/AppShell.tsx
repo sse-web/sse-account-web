@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -40,9 +41,16 @@ import {
 import { signOut } from "@/lib/auth-client";
 import { useAuth } from "@/components/AuthContext";
 import { SITE_SETTINGS } from "@/lib/site-settings";
-import { ThemeCustomizer } from "@/components/ThemeCustomizer";
 import { AppLauncher } from "@/components/AppLauncher";
-import { AccountSwitcher } from "@/components/AccountSwitcher";
+
+const ThemeCustomizer = dynamic(
+  () => import("@/components/ThemeCustomizer").then((m) => m.ThemeCustomizer),
+  { ssr: false }
+);
+const AccountSwitcher = dynamic(
+  () => import("@/components/AccountSwitcher").then((m) => m.AccountSwitcher),
+  { ssr: false }
+);
 import {
   DEFAULT_THEME_STATE,
   PRIMARY_COLORS,

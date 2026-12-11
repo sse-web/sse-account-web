@@ -17,7 +17,7 @@ export async function GET() {
     {
       status: 200,
       headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate",
+        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
       },
     }
   );
