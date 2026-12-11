@@ -24,6 +24,7 @@ interface LauncherAppsCache {
 const LAUNCHER_CACHE_TTL_MS = 60_000;
 let sharedAppsCache: LauncherAppsCache | null = null;
 let sharedAppsInflight: Promise<LauncherAppsCache | null> | null = null;
+let sharedAppsSeq = 0;
 
 async function fetchLauncherAppsShared(
   forceFresh = false
@@ -35,6 +36,7 @@ async function fetchLauncherAppsShared(
     return sharedAppsInflight;
   }
 
+  const seq = ++sharedAppsSeq;
   const run = (async () => {
     try {
       const res = await fetch(
@@ -67,7 +69,7 @@ async function fetchLauncherAppsShared(
     } catch {
       return sharedAppsCache;
     } finally {
-      if (sharedAppsInflight === run) {
+      if (sharedAppsSeq === seq) {
         sharedAppsInflight = null;
       }
     }
