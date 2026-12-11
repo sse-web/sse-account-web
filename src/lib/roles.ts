@@ -507,3 +507,25 @@ export function canAccessStudio(
     hasPermission(user, "oauth:manage")
   );
 }
+
+/**
+ * Only the SSE Owner / Head (or configured env owner/admin) can approve or
+ * revoke permission for users to include "SSE" in their name, username, or bio.
+ */
+export function canApproveSseBranding(
+  user:
+    | {
+        roles?: string[];
+        role?: string;
+        isOwner?: boolean;
+        isHead?: boolean;
+        isEnvAdmin?: boolean;
+      }
+    | null
+    | undefined
+): boolean {
+  if (!user) return false;
+  return Boolean(
+    user.isOwner || user.isHead || user.isEnvAdmin || hasRole(user, "head")
+  );
+}

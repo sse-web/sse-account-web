@@ -13,6 +13,7 @@ export interface SseEcosystemApp {
   name: string;
   href: string;
   domain: string;
+  githubUrl: string | null;
   description: string;
   badge: string;
   icon: string | null;
@@ -49,6 +50,32 @@ function normalizeUrl(raw: string): { href: string; domain: string } | null {
   }
 }
 
+export function normalizeGitHubRepoUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  // Support shorthand "owner/repo"
+  if (/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(trimmed)) {
+    return `https://github.com/${trimmed.replace(/\.git$/i, "")}`;
+  }
+
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : trimmed.toLowerCase().startsWith("github.com/") ||
+          trimmed.toLowerCase().startsWith("www.github.com/")
+        ? `https://${trimmed}`
+        : trimmed;
+    const u = new URL(withProto);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    if (!u.hostname || !u.hostname.includes(".")) return null;
+    return u.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
 function inferIconKind(name: string, domain: string): EcosystemIconKind {
   const hay = `${name} ${domain}`.toLowerCase();
   if (hay.includes("vault") || hay.includes("pass")) return "vault";
@@ -70,6 +97,9 @@ function serializeAppDoc(doc: Document): SseEcosystemApp | null {
     name,
     href: parsed.href,
     domain: parsed.domain,
+    githubUrl: normalizeGitHubRepoUrl(
+      doc.githubUrl ?? doc.githubRepoUrl ?? doc.repoUrl
+    ),
     description:
       typeof doc.description === "string" && doc.description.trim()
         ? doc.description.trim()

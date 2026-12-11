@@ -3,17 +3,22 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   Award,
   Check,
   CheckCircle2,
+  Clock,
   ExternalLink,
   Eye,
   Globe,
   Link2,
   Palette,
   Save,
+  Send,
+  ShieldAlert,
   ShieldCheck,
   User,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { CopyButton } from "@/components/CopyButton";
@@ -24,6 +29,11 @@ import {
   PROFILE_ACCENT_SWATCHES,
   type SectionVisibility,
 } from "@/lib/account-features";
+import {
+  containsRestrictedSseTerm,
+  validateSseBrandingFields,
+  type SseBrandingRequestDTO,
+} from "@/lib/sse-branding";
 
 interface ConnectedAppRow {
   id: string;
@@ -66,6 +76,17 @@ export default function AccountProfilePage() {
 
   const [origin, setOrigin] = useState("");
 
+  // SSE Brand Permission Request State
+  const [sseRequest, setSseRequest] = useState<SseBrandingRequestDTO | null>(null);
+  const [showSseRequestForm, setShowSseRequestForm] = useState(false);
+  const [reqName, setReqName] = useState("");
+  const [reqUsername, setReqUsername] = useState("");
+  const [reqBio, setReqBio] = useState("");
+  const [reqReason, setReqReason] = useState("");
+  const [reqBusy, setReqBusy] = useState(false);
+  const [reqError, setReqError] = useState<string | null>(null);
+  const [reqSuccess, setReqSuccess] = useState<string | null>(null);
+
   useEffect(() => {
     if (!user) return;
     setName(user.name || "");
@@ -93,10 +114,102 @@ export default function AccountProfilePage() {
         if (d?.consents) setConnectedApps(d.consents);
       })
       .catch(() => {});
+
+    fetch("/api/account/sse-request", {
+      cache: "no-store",
+      credentials: "include",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && "latestRequest" in d) {
+          setSseRequest(d.latestRequest || null);
+        }
+      })
+      .catch(() => {});
   }, [user]);
+
+  const canUseSse = Boolean(
+    user?.canUseSseBranding || user?.isOwner || user?.isHead || user?.isEnvAdmin
+  );
+  const liveSseCheck = canUseSse
+    ? { ok: true as const, blockedFields: [] as string[] }
+    : validateSseBrandingFields({ name, username, bio });
+
+  function openSseRequestPrefilled() {
+    if (!reqName && containsRestrictedSseTerm(name)) setReqName(name.trim());
+    if (!reqUsername && containsRestrictedSseTerm(username))
+      setReqUsername(username.trim());
+    if (!reqBio && containsRestrictedSseTerm(bio)) setReqBio(bio.trim());
+    setShowSseRequestForm(true);
+    setReqError(null);
+    setReqSuccess(null);
+    if (typeof document !== "undefined") {
+      document
+        .getElementById("sse-branding-request-card")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  async function submitSseBrandingRequest(e: React.FormEvent) {
+    e.preventDefault();
+    setReqBusy(true);
+    setReqError(null);
+    setReqSuccess(null);
+    try {
+      const res = await fetch("/api/account/sse-request", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestedName: reqName.trim(),
+          requestedUsername: reqUsername.trim(),
+          requestedBio: reqBio.trim(),
+          reason: reqReason.trim(),
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        setReqError(j.error || "Could not submit request to Owner.");
+        return;
+      }
+      setSseRequest(j.request || null);
+      setShowSseRequestForm(false);
+      setReqReason("");
+      setReqSuccess("Your request has been sent to the SSE Owner for review.");
+    } catch {
+      setReqError("Network error while sending request.");
+    } finally {
+      setReqBusy(false);
+    }
+  }
+
+  async function cancelPendingSseRequest() {
+    setReqBusy(true);
+    setReqError(null);
+    setReqSuccess(null);
+    try {
+      const res = await fetch("/api/account/sse-request", {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (res.ok) {
+        setSseRequest(null);
+        setReqSuccess("Pending request cancelled.");
+      }
+    } finally {
+      setReqBusy(false);
+    }
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (!canUseSse) {
+      const check = validateSseBrandingFields({ name, username, bio });
+      if (!check.ok) {
+        setError(check.message);
+        return;
+      }
+    }
     setSaving(true);
     setSaved(false);
     setError(null);
@@ -485,8 +598,17 @@ export default function AccountProfilePage() {
       </section>
 
       {error && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-300">
-          {error}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-300">
+          <span>{error}</span>
+          {!canUseSse && error.includes("SSE") && (
+            <button
+              type="button"
+              onClick={openSseRequestPrefilled}
+              className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
+            >
+              Request Owner Approval
+            </button>
+          )}
         </div>
       )}
 
@@ -518,7 +640,7 @@ export default function AccountProfilePage() {
               <input
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. sseworld"
+                placeholder={canUseSse ? "e.g. sseworld" : "e.g. yourname"}
                 className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
               />
             </div>
@@ -560,10 +682,29 @@ export default function AccountProfilePage() {
               maxLength={240}
               value={bio}
               onChange={(e) => setBio(e.target.value)}
-              placeholder="Tell SSE communities a little about yourself..."
+              placeholder="Tell communities a little about yourself..."
               className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
             />
           </div>
+
+          {!canUseSse && !liveSseCheck.ok && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <span>
+                  &ldquo;SSE&rdquo; is restricted in display names, usernames, and
+                  bios without Owner permission.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={openSseRequestPrefilled}
+                className="shrink-0 rounded-xl bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-500"
+              >
+                Request from Owner
+              </button>
+            </div>
+          )}
         </section>
 
 
@@ -730,6 +871,198 @@ export default function AccountProfilePage() {
           </div>
         </section>
       </form>
+
+      {/* 5. SSE Brand Name & Handle Permission (Owner Approval Workflow) */}
+      <section
+        id="sse-branding-request-card"
+        className="space-y-4 rounded-3xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-indigo-400" />
+              <h3 className="text-base font-bold text-white">
+                SSE Brand Name Permission
+              </h3>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Using &ldquo;SSE&rdquo; in display names, usernames, or bios is
+              reserved for official accounts. Request approval from the Owner if
+              you need SSE branding on your profile.
+            </p>
+          </div>
+
+          {canUseSse ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-300">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Approved
+            </span>
+          ) : sseRequest?.status === "pending" ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-300">
+              <Clock className="h-3.5 w-3.5" />
+              Pending Owner Review
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                showSseRequestForm
+                  ? setShowSseRequestForm(false)
+                  : openSseRequestPrefilled()
+              }
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {showSseRequestForm ? "Close Form" : "Request SSE Permission"}
+            </button>
+          )}
+        </div>
+
+        {reqError && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300">
+            {reqError}
+          </div>
+        )}
+        {reqSuccess && (
+          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+            {reqSuccess}
+          </div>
+        )}
+
+        {!canUseSse && sseRequest?.status === "pending" && (
+          <div className="space-y-2.5 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-amber-200">
+                Request Sent to Owner
+              </span>
+              <button
+                type="button"
+                disabled={reqBusy}
+                onClick={() => void cancelPendingSseRequest()}
+                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+              >
+                {reqBusy ? "Cancelling..." : "Cancel Request"}
+              </button>
+            </div>
+            {sseRequest.requestedName && (
+              <div className="text-slate-200">
+                Requested Name: <strong>{sseRequest.requestedName}</strong>
+              </div>
+            )}
+            {sseRequest.requestedUsername && (
+              <div className="text-slate-200">
+                Requested Username:{" "}
+                <strong className="font-mono">
+                  @{sseRequest.requestedUsername}
+                </strong>
+              </div>
+            )}
+            {sseRequest.requestedBio && (
+              <div className="text-slate-200">
+                Requested Bio: <span>{sseRequest.requestedBio}</span>
+              </div>
+            )}
+            <div className="text-slate-300">Reason: {sseRequest.reason}</div>
+          </div>
+        )}
+
+        {!canUseSse && sseRequest?.status === "rejected" && !showSseRequestForm && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-rose-500/35 bg-rose-500/10 p-3.5 text-xs text-rose-200">
+            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <div>
+              <div className="font-bold">Previous request was declined</div>
+              {sseRequest.reviewNote && (
+                <p className="mt-0.5 text-rose-200/80">
+                  Owner note: {sseRequest.reviewNote}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {!canUseSse &&
+          sseRequest?.status !== "pending" &&
+          showSseRequestForm && (
+            <form
+              onSubmit={submitSseBrandingRequest}
+              className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/70 p-4"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-300">
+                    Desired Display Name (optional)
+                  </label>
+                  <input
+                    maxLength={64}
+                    value={reqName}
+                    onChange={(e) => setReqName(e.target.value)}
+                    placeholder="e.g. SSE Member"
+                    className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-300">
+                    Desired Username (optional)
+                  </label>
+                  <input
+                    maxLength={32}
+                    value={reqUsername}
+                    onChange={(e) => setReqUsername(e.target.value)}
+                    placeholder="e.g. sse_player"
+                    className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-300">
+                  Desired Bio (optional)
+                </label>
+                <input
+                  maxLength={240}
+                  value={reqBio}
+                  onChange={(e) => setReqBio(e.target.value)}
+                  placeholder="Optional bio text containing SSE"
+                  className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-slate-300">
+                  Why do you want to use SSE? *
+                </label>
+                <textarea
+                  required
+                  minLength={8}
+                  maxLength={400}
+                  rows={3}
+                  value={reqReason}
+                  onChange={(e) => setReqReason(e.target.value)}
+                  placeholder="Explain your role, team, or reason for requesting SSE branding permission..."
+                  className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSseRequestForm(false)}
+                  className="rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={reqBusy}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {reqBusy ? "Submitting..." : "Send Request to Owner"}
+                </button>
+              </div>
+            </form>
+          )}
+      </section>
     </div>
   );
 }

@@ -27,7 +27,7 @@ export async function GET() {
     {
       ok: true,
       service: "SSE Accounts",
-      version: "3.6.0",
+      version: "3.7.0",
       baseUrl,
       totalEndpoints: SSE_ACCOUNTS_OWN_ENDPOINTS.length,
       endpoints: SSE_ACCOUNTS_OWN_ENDPOINTS.map((ep) => ({

@@ -6,16 +6,19 @@ import {
   Award,
   BadgeCheck,
   Ban,
+  Check,
+  Clock,
   Eye,
   LogOut,
-  Check,
   Search,
   Shield,
+  ShieldAlert,
   ShieldCheck,
   Tag,
   Users,
   X,
 } from "lucide-react";
+import type { SseBrandingRequestDTO } from "@/lib/sse-branding";
 import { BadgeArtwork } from "@/components/BadgeArtwork";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import {
@@ -73,6 +76,8 @@ interface AdminUserRow {
   storedBadges: string[];
   badgeTiers: Record<string, BadgeTier>;
   isEnvAdmin: boolean;
+  sseBrandingAllowed?: boolean;
+  canUseSseBranding?: boolean;
   ban?: { banned: boolean; reason: string | null; expiresAt: string | null };
   scheduledDeletion?: { deleteAfter: string } | null;
   activeSessionCount?: number;
@@ -85,6 +90,13 @@ export default function AdminUsersPage() {
   const [availableBadges, setAvailableBadges] = useState<BadgeOption[]>([]);
   const [canVerify, setCanVerify] = useState(false);
   const [canImpersonate, setCanImpersonate] = useState(false);
+  const [canManageSseBranding, setCanManageSseBranding] = useState(false);
+  const [activeView, setActiveView] = useState<"users" | "sse_requests">("users");
+  const [sseRequests, setSseRequests] = useState<SseBrandingRequestDTO[]>([]);
+  const [pendingSseCount, setPendingSseCount] = useState(0);
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [applyProfileMap, setApplyProfileMap] = useState<Record<string, boolean>>({});
+  const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +137,22 @@ export default function AdminUsersPage() {
       setAvailableBadges(j.availableBadges || []);
       setCanVerify(Boolean(j.canVerify));
       setCanImpersonate(Boolean(j.canImpersonate));
+      const canSse = Boolean(j.canManageSseBranding);
+      setCanManageSseBranding(canSse);
+      if (canSse) {
+        fetch("/api/admin/sse-requests", {
+          cache: "no-store",
+          credentials: "include",
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d && Array.isArray(d.requests)) {
+              setSseRequests(d.requests);
+              setPendingSseCount(Number(d.pendingCount || 0));
+            }
+          })
+          .catch(() => {});
+      }
     } finally {
       setLoading(false);
     }
@@ -184,6 +212,83 @@ export default function AdminUsersPage() {
             : `Revoked ${j.revokedCount ?? 0} active session(s) for ${editingUser.name}.`
       );
       window.setTimeout(() => setToast(null), 4000);
+      await load();
+    } finally {
+      setModBusy(false);
+    }
+  }
+
+  async function reviewSseRequest(
+    reqItem: SseBrandingRequestDTO,
+    decision: "approve" | "reject"
+  ) {
+    setReviewBusyId(reqItem.id);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/sse-requests", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: reqItem.id,
+          decision,
+          reviewNote: (reviewNotes[reqItem.id] || "").trim() || null,
+          applyRequestedProfile: applyProfileMap[reqItem.id] !== false,
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        setError(j.error || "Could not process SSE request.");
+        return;
+      }
+      setToast(
+        decision === "approve"
+          ? `Approved SSE branding for ${reqItem.currentName}${
+              j.usernameSkipped ? " (requested username was already taken)." : "."
+            }`
+          : `Declined SSE branding request from ${reqItem.currentName}.`
+      );
+      window.setTimeout(() => setToast(null), 4000);
+      await load();
+    } finally {
+      setReviewBusyId(null);
+    }
+  }
+
+  async function toggleDirectSseBranding(allow: boolean) {
+    if (!editingUser) return;
+    setModBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: editingUser.id,
+          sseBrandingAllowed: allow,
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) {
+        setError(j.error || "Could not update SSE branding permission.");
+        return;
+      }
+      setEditingUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              sseBrandingAllowed: allow,
+              canUseSseBranding: allow,
+            }
+          : null
+      );
+      setToast(
+        allow
+          ? `Granted SSE branding permission to ${editingUser.name}.`
+          : `Revoked SSE branding permission for ${editingUser.name}.`
+      );
+      window.setTimeout(() => setToast(null), 3500);
       await load();
     } finally {
       setModBusy(false);
@@ -312,14 +417,50 @@ export default function AdminUsersPage() {
           </p>
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, email, Discord ID..."
-            className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageSseBranding && (
+            <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950 p-1">
+              <button
+                type="button"
+                onClick={() => setActiveView("users")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  activeView === "users"
+                    ? "bg-indigo-600 text-white"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                Users
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView("sse_requests")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  activeView === "sse_requests"
+                    ? "bg-indigo-600 text-white"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <span>SSE Requests</span>
+                {pendingSseCount > 0 && (
+                  <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
+                    {pendingSseCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+
+          {activeView === "users" && (
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search name, email, Discord ID..."
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white"
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -335,7 +476,173 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {loading ? (
+      {activeView === "sse_requests" && canManageSseBranding ? (
+        <div className="space-y-3">
+          {sseRequests.length === 0 ? (
+            <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-10 text-center">
+              <ShieldAlert className="mx-auto mb-3 h-8 w-8 text-indigo-400" />
+              <div className="text-sm font-bold text-white">
+                No SSE Branding Requests Yet
+              </div>
+              <p className="mt-1 text-xs text-slate-400">
+                When users request permission to include &ldquo;SSE&rdquo; in
+                their name, username, or bio, their requests appear here for
+                Owner review.
+              </p>
+            </div>
+          ) : (
+            sseRequests.map((reqItem) => {
+              const isPending = reqItem.status === "pending";
+              const busy = reviewBusyId === reqItem.id;
+              const applyProfile = applyProfileMap[reqItem.id] !== false;
+              return (
+                <div
+                  key={reqItem.id}
+                  className="space-y-3 rounded-3xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-white">
+                          {reqItem.currentName}
+                        </span>
+                        {reqItem.currentUsername && (
+                          <span className="font-mono text-xs text-slate-400">
+                            @{reqItem.currentUsername}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {reqItem.userEmail}
+                        {reqItem.createdAt &&
+                          ` · ${new Date(reqItem.createdAt).toLocaleString()}`}
+                      </div>
+                    </div>
+
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                        reqItem.status === "approved"
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : reqItem.status === "rejected"
+                            ? "bg-rose-500/15 text-rose-300"
+                            : "bg-amber-500/15 text-amber-300"
+                      }`}
+                    >
+                      {reqItem.status === "pending" && (
+                        <Clock className="h-3 w-3" />
+                      )}
+                      {reqItem.status}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-800 bg-slate-950/70 p-3 text-xs sm:grid-cols-3">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                        Requested Name
+                      </div>
+                      <div className="mt-0.5 font-semibold text-white">
+                        {reqItem.requestedName || "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                        Requested Username
+                      </div>
+                      <div className="mt-0.5 font-mono font-semibold text-indigo-300">
+                        {reqItem.requestedUsername
+                          ? `@${reqItem.requestedUsername}`
+                          : "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                        Requested Bio
+                      </div>
+                      <div className="mt-0.5 text-slate-300">
+                        {reqItem.requestedBio || "—"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-800/80 bg-slate-950/50 p-3 text-xs text-slate-200">
+                    <span className="font-bold text-slate-400">Reason: </span>
+                    {reqItem.reason}
+                  </div>
+
+                  {isPending ? (
+                    <div className="space-y-2.5 pt-1">
+                      <input
+                        maxLength={240}
+                        value={reviewNotes[reqItem.id] || ""}
+                        onChange={(e) =>
+                          setReviewNotes((prev) => ({
+                            ...prev,
+                            [reqItem.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Optional Owner note shown to user..."
+                        className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                      />
+
+                      {(reqItem.requestedName ||
+                        reqItem.requestedUsername ||
+                        reqItem.requestedBio) && (
+                        <label className="flex items-center gap-2 text-xs text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={applyProfile}
+                            onChange={(e) =>
+                              setApplyProfileMap((prev) => ({
+                                ...prev,
+                                [reqItem.id]: e.target.checked,
+                              }))
+                            }
+                            className="h-4 w-4 rounded accent-indigo-500"
+                          />
+                          <span>
+                            Also apply requested Name / Username / Bio on
+                            approval
+                          </span>
+                        </label>
+                      )}
+
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void reviewSseRequest(reqItem, "reject")}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          Decline
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void reviewSseRequest(reqItem, "approve")}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          {busy ? "Processing..." : "Approve SSE Permission"}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    reqItem.reviewNote && (
+                      <div className="text-[11px] text-slate-400">
+                        Reviewed by {reqItem.reviewerName || "Owner"}:{" "}
+                        <span className="text-slate-300">
+                          {reqItem.reviewNote}
+                        </span>
+                      </div>
+                    )
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : loading ? (
         <div className="py-10 text-center text-xs text-slate-400">
           Loading profiles...
         </div>
@@ -936,6 +1243,37 @@ export default function AdminUsersPage() {
                     </button>
                   </div>
                 </div>
+
+                {canManageSseBranding && (
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4">
+                    <div>
+                      <div className="text-xs font-bold text-white">
+                        SSE Brand Name Permission
+                      </div>
+                      <p className="text-[11px] text-slate-300">
+                        {editingUser.canUseSseBranding
+                          ? "Allowed to use SSE in display name, username, and bio."
+                          : "Restricted from using SSE in profile fields unless approved."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={modBusy}
+                      onClick={() =>
+                        void toggleDirectSseBranding(
+                          !editingUser.sseBrandingAllowed
+                        )
+                      }
+                      className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50 ${
+                        editingUser.sseBrandingAllowed
+                          ? "bg-rose-600 hover:bg-rose-500"
+                          : "bg-emerald-600 hover:bg-emerald-500"
+                      }`}
+                    >
+                      {editingUser.sseBrandingAllowed ? "Revoke SSE" : "Grant SSE"}
+                    </button>
+                  </div>
+                )}
 
                 {canImpersonate && (
                   <div className="rounded-2xl border border-indigo-500/35 bg-indigo-500/10 p-4 flex items-center justify-between gap-3">

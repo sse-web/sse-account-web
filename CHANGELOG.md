@@ -5,6 +5,33 @@ All notable changes to **SSE Accounts Web** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.0] - 2026-12-11
+
+### Added
+- **Reserved `SSE` Branding Policy & Owner Approval Workflow (`src/lib/sse-branding.ts`)**:
+  - Restricted regular accounts from using `"SSE"` (including mixed-case, spaced/punctuated forms like `S.S.E` / `s_s_e`, Unicode lookalikes, and zero-width bypasses) in Display Name, Username, and Bio across sign-up, profile updates, and Better Auth user hooks while permitting common everyday English words.
+  - Added user request endpoints (`/api/account/sse-request`) and an **SSE Brand Name Permission** card in `/account` so users can request permission from the Owner (with desired profile fields and reason) or cancel a pending request.
+  - Added Owner review endpoints (`/api/admin/sse-requests`), an **SSE Requests** tab with pending badge counter in `/admin/users`, optional automatic profile application on approval, email notifications, and a direct **Grant SSE / Revoke SSE** toggle inside the User Editor modal.
+- **GitHub Repository URLs for Ecosystem Apps**:
+  - Added optional `githubUrl` support across `src/lib/ecosystem-apps.ts`, `/api/admin/studio-apps`, `/api/apps`, and Studio's `AppForm` (accepting full GitHub URLs or `owner/repo` shorthand).
+  - Displayed clickable GitHub repository links in `/studio/apps`, **GitHub** buttons on `/apps` directory cards, and GitHub repo icon links on homepage app cards.
+
+### Changed
+- **API & Frontend Performance Overhaul**:
+  - Enabled Better Auth encrypted JWE cookie caching (`maxAge: 60`) for read routes while enforcing strict live-DB session verification (`getStrictAuthSession` / `getStrictRealAuthSession`) across all `/api/admin/*` routes and sensitive `/api/account/*` mutations.
+  - Added non-blocking cold-start MongoDB index initialization, replaced sequential role/badge/scope seeding loops with `bulkWrite`, added 60-second in-memory caches with write invalidation, and collapsed the `/api/admin/users` per-user session count N+1 queries into a single aggregation.
+  - Offloaded non-critical security logs, social username backfills, new-device alert emails, and `/api/email` delivery logging via Next.js `after()`; added CDN `Cache-Control` headers to public metadata endpoints (`/api/apps`, `/api/svgs`, `/api/scopes`, `/api/endpoints`) and a 60-second per-user cache on Discord guild fetches.
+  - Stopped `AuthContext` from refetching `/api/me` on every route change, deduplicated `AppLauncher` requests, debounced `GlobalNetworkMonitor`, and dynamically code-split `ThemeCustomizer`, `AccountSwitcher`, `TwoFactorWizard`, and `PasskeyManager`.
+- **Kanban/GitBox-Style App Launcher & UI Polish**:
+  - Rebuilt `AppLauncher` into a 3-column centered tile grid rendered via `createPortal` with resolved SVG Studio markup (`iconSvg`), image fallback initials, `"Here"` active-site pills, and a refresh button; matched `AppForm`'s Launcher Tile Preview to the new layout.
+  - Moved `ThemeCustomizer` into a viewport-clamped portal, added pre-paint theme bootstrapping in `layout.tsx` to prevent Light Mode flicker, improved Light Mode contrast/shadows, widened the desktop sidebar (`17rem`), and polished homepage and `/apps` cards.
+- Updated `package.json`, `package-lock.json`, and `/api/endpoints` version to `3.7.0`.
+
+### Fixed
+- **OAuth 2.1 Token Exchange Compatibility (`src/app/api/auth/[...all]/route.ts`, `src/lib/auth.ts`)**: Normalized `client_secret_post` and duplicate `client_id` form parameters into RFC 6749 `Authorization: Basic` on `/api/auth/oauth2/token` and removed MongoDB `database.joins` to avoid mixed string/`ObjectId` lookup mismatches across external SSE apps.
+- **Mobile Search Autofocus**: Removed `autoFocus` from the mobile dock search input in `AppShell.tsx` and dropdown search boxes in `ExcludePagesCombobox.tsx` and `SvgPickerCombobox.tsx` so mobile keyboards no longer open unexpectedly.
+- **AppLauncher TypeScript Build Error**: Replaced self-referential promise comparison with a request sequence counter (`sharedAppsSeq`) in `src/components/AppLauncher.tsx`.
+
 ## [3.6.0] - 2026-12-10
 
 ### Added

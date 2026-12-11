@@ -69,6 +69,8 @@ export interface AuthUser {
   isOwner: boolean;
   isAdmin: boolean;
   isHead: boolean;
+  sseBrandingApproved?: boolean;
+  canUseSseBranding?: boolean;
   ban: AccountBanInfo;
   scheduledDeletion: ScheduledDeletionInfo | null;
   impersonation: ImpersonationInfo | null;

@@ -110,6 +110,8 @@ function ensureCoreIndexesBackground(db: Db): void {
     db.collection("oauthRefreshToken").createIndex({ clientId: 1 }).catch(() => {}),
     db.collection("security_logs").createIndex({ userId: 1, createdAt: -1 }).catch(() => {}),
     db.collection("email_api_logs").createIndex({ clientId: 1, createdAt: -1 }).catch(() => {}),
+    db.collection("sse_brand_requests").createIndex({ userId: 1, createdAt: -1 }).catch(() => {}),
+    db.collection("sse_brand_requests").createIndex({ status: 1, createdAt: -1 }).catch(() => {}),
   ]);
 }
 
@@ -136,6 +138,7 @@ export async function getAuthCollections() {
     emailApiLogs: db.collection<Document>("email_api_logs"),
     svgAssets: db.collection<Document>("svg_assets"),
     studioApps: db.collection<Document>("studio_apps"),
+    sseBrandRequests: db.collection<Document>("sse_brand_requests"),
   };
 }
 

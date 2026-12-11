@@ -25,7 +25,15 @@ import {
 } from "./mongodb";
 import { SITE_SETTINGS } from "./site-settings";
 import { getActiveScopeSlugs } from "./scopes";
-import { isEnvAdminMatch, resolveUserRolesAndPermissions } from "./roles";
+import {
+  isEnvAdminMatch,
+  isEnvOwnerDiscordId,
+  resolveUserRolesAndPermissions,
+} from "./roles";
+import {
+  sanitizeInitialSocialName,
+  validateSseBrandingFields,
+} from "./sse-branding";
 import { resolveAccountVerification, resolveUserBadges } from "./badges";
 import {
   buildAppEmailHtml,
@@ -216,8 +224,16 @@ if (SITE_SETTINGS.features.enableDiscordOAuth) {
       const avatarUrl = profile.avatar
         ? `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png?size=256`
         : undefined;
+      const rawName =
+        profile.global_name || profile.username || `User ${profile.id}`;
+      const isPrivileged =
+        isEnvOwnerDiscordId(String(profile.id)) ||
+        isEnvAdminMatch(String(profile.id), profile.email || null);
+      const safeName = isPrivileged
+        ? rawName
+        : sanitizeInitialSocialName(rawName, `Member ${String(profile.id).slice(-4)}`);
       return {
-        name: profile.global_name || profile.username || `User ${profile.id}`,
+        name: safeName,
         email: profile.email || `${profile.id}@discord.sse-world.local`,
         image: avatarUrl,
         discordId: String(profile.id),
@@ -239,8 +255,14 @@ if (SITE_SETTINGS.features.enableGitHubOAuth) {
       email?: string | null;
       avatar_url?: string | null;
     }) => {
+      const rawName =
+        profile.name || profile.login || `GitHub User ${profile.id}`;
+      const isPrivileged = isEnvAdminMatch(null, profile.email || null);
+      const safeName = isPrivileged
+        ? rawName
+        : sanitizeInitialSocialName(rawName, `Developer ${String(profile.id).slice(-4)}`);
       return {
-        name: profile.name || profile.login || `GitHub User ${profile.id}`,
+        name: safeName,
         email: profile.email || `${profile.id}@github.sse-world.local`,
         image: profile.avatar_url || undefined,
         githubId: String(profile.id),
@@ -311,6 +333,25 @@ function createAuthInstance(activeScopes: string[]) {
   databaseHooks: {
     user: {
       create: {
+        before: async (user) => {
+          const u = user as Record<string, unknown>;
+          const discordId =
+            typeof u.discordId === "string" ? u.discordId : null;
+          const email = typeof u.email === "string" ? u.email : null;
+          const isPrivileged =
+            isEnvOwnerDiscordId(discordId) || isEnvAdminMatch(discordId, email);
+          if (!isPrivileged) {
+            const check = validateSseBrandingFields({
+              name: typeof u.name === "string" ? u.name : null,
+              username: typeof u.username === "string" ? u.username : null,
+              bio: typeof u.bio === "string" ? u.bio : null,
+            });
+            if (!check.ok) {
+              throw new Error(check.message);
+            }
+          }
+          return { data: user };
+        },
         after: async (user) => {
           if (!user?.id) return;
           const db = getDbSync();
@@ -333,6 +374,58 @@ function createAuthInstance(activeScopes: string[]) {
           } catch {
             void logCreate();
           }
+        },
+      },
+      update: {
+        before: async (data, context) => {
+          const d = data as Record<string, unknown>;
+          const touchingRestrictedField =
+            d.name !== undefined ||
+            d.username !== undefined ||
+            d.bio !== undefined;
+          if (!touchingRestrictedField) return { data };
+
+          const check = validateSseBrandingFields({
+            name: typeof d.name === "string" ? d.name : null,
+            username: typeof d.username === "string" ? d.username : null,
+            bio: typeof d.bio === "string" ? d.bio : null,
+          });
+          if (check.ok) return { data };
+
+          const ctxObj = context as unknown as {
+            context?: { session?: { user?: { id?: string } } };
+          } | null;
+          const sessionUserId =
+            ctxObj?.context?.session?.user?.id ||
+            (typeof d.id === "string" ? d.id : null);
+          if (sessionUserId) {
+            const { users } = await getAuthCollections();
+            const existing = await users.findOne(
+              userDocMatch(String(sessionUserId)) as unknown as Filter<Document>,
+              { projection: { roles: 1, discordId: 1, email: 1, sseBrandingAllowed: 1 } }
+            );
+            if (existing) {
+              const roleState = await resolveUserRolesAndPermissions({
+                storedRoles: existing.roles,
+                discordId:
+                  typeof existing.discordId === "string"
+                    ? existing.discordId
+                    : null,
+                email:
+                  typeof existing.email === "string" ? existing.email : null,
+              });
+              if (
+                roleState.isOwner ||
+                roleState.isHead ||
+                roleState.isEnvAdmin ||
+                Boolean(existing.sseBrandingAllowed)
+              ) {
+                return { data };
+              }
+            }
+          }
+
+          throw new Error(check.message);
         },
       },
     },

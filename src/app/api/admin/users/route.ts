@@ -10,6 +10,7 @@ import {
   userIdFilter,
 } from "@/lib/mongodb";
 import {
+  canApproveSseBranding,
   canVerifyUsers,
   hasPermission,
   listAllRoles,
@@ -56,6 +57,7 @@ const updateUserSchema = z.object({
     .optional(),
   verification: verificationSchema.optional(),
   moderation: moderationSchema.optional(),
+  sseBrandingAllowed: z.boolean().optional(),
 });
 
 export async function GET(req: Request) {
@@ -173,6 +175,13 @@ export async function GET(req: Request) {
         storedBadges: Array.isArray(u.badges) ? u.badges.map(String) : [],
         badgeTiers,
         isEnvAdmin: roleState.isEnvAdmin,
+        sseBrandingAllowed: Boolean(u.sseBrandingAllowed),
+        canUseSseBranding: Boolean(
+          roleState.isOwner ||
+            roleState.isHead ||
+            roleState.isEnvAdmin ||
+            u.sseBrandingAllowed
+        ),
         createdAt: u.createdAt || null,
       });
     })
@@ -185,6 +194,7 @@ export async function GET(req: Request) {
       availableBadges,
       canVerify: canVerifyUsers(ctx),
       canImpersonate: Boolean(ctx.isAdmin || ctx.isHead || ctx.isOwner),
+      canManageSseBranding: canApproveSseBranding(ctx),
     },
     { headers: { "Cache-Control": "private, no-store" } }
   );
@@ -387,6 +397,41 @@ export async function PATCH(req: Request) {
           verifiedAt: null,
           verifiedBy: null,
         };
+  }
+
+  if (parsed.data.sseBrandingAllowed !== undefined) {
+    if (!canApproveSseBranding(ctx)) {
+      return NextResponse.json(
+        {
+          error:
+            "Only the SSE Owner or Head can grant or revoke SSE branding permission.",
+        },
+        { status: 403 }
+      );
+    }
+    updates.sseBrandingAllowed = parsed.data.sseBrandingAllowed;
+    updates.sseBrandingApprovedAt = parsed.data.sseBrandingAllowed
+      ? new Date()
+      : null;
+    updates.sseBrandingApprovedBy = parsed.data.sseBrandingAllowed
+      ? ctx.userId
+      : null;
+
+    after(() =>
+      logSecurityEvent({
+        userId: targetUid,
+        action: parsed.data.sseBrandingAllowed
+          ? "sse_branding_approved"
+          : "sse_branding_revoked",
+        title: parsed.data.sseBrandingAllowed
+          ? "SSE Branding Permission Granted"
+          : "SSE Branding Permission Revoked",
+        detail: `${ctx.name} ${
+          parsed.data.sseBrandingAllowed ? "granted" : "revoked"
+        } permission to use SSE in profile fields.`,
+        status: parsed.data.sseBrandingAllowed ? "success" : "warning",
+      })
+    );
   }
 
   await users.updateOne({ _id: targetUser._id }, { $set: updates });

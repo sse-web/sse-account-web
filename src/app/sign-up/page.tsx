@@ -8,6 +8,7 @@ import { signIn, signUp } from "@/lib/auth-client";
 import { useAuth } from "@/components/AuthContext";
 import { SITE_SETTINGS } from "@/lib/site-settings";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { containsRestrictedSseTerm } from "@/lib/sse-branding";
 
 function SignUpInner() {
   const searchParams = useSearchParams();
@@ -39,11 +40,20 @@ function SignUpInner() {
     }
   }, [authLoading, user, hasOAuthFlow, isAddingAccount, router]);
 
+  const nameHasRestrictedSse = containsRestrictedSseTerm(name);
+
   async function handleCreateAccount(e: React.FormEvent) {
     e.preventDefault();
     setLoading("email");
     setError(null);
     try {
+      if (containsRestrictedSseTerm(name)) {
+        setError(
+          '"SSE" is reserved for official SSE accounts. Please create your account with another display name first, then request SSE permission from the Owner in Account Settings.'
+        );
+        setLoading(null);
+        return;
+      }
       if (providers.turnstileSiteKey && !captchaToken) {
         setError("Please complete the human verification check first.");
         setLoading(null);
@@ -157,9 +167,20 @@ function SignUpInner() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                className={`w-full rounded-xl border bg-slate-950 py-2.5 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:outline-none ${
+                  nameHasRestrictedSse
+                    ? "border-amber-500/70 focus:border-amber-400"
+                    : "border-slate-800 focus:border-indigo-500"
+                }`}
               />
             </div>
+            {nameHasRestrictedSse && (
+              <p className="mt-1.5 text-[11px] leading-relaxed text-amber-300">
+                &ldquo;SSE&rdquo; is reserved for official accounts. Choose another
+                name to sign up, then request SSE permission from the Owner inside
+                Account Settings.
+              </p>
+            )}
           </div>
 
           <div>

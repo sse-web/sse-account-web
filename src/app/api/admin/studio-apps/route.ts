@@ -8,6 +8,7 @@ import {
   invalidateAppsCache,
   MAX_LAUNCHER_APPS,
   normalizeAppSlug,
+  normalizeGitHubRepoUrl,
 } from "@/lib/ecosystem-apps";
 
 export const runtime = "nodejs";
@@ -19,6 +20,16 @@ const createAppSchema = z.object({
   name: z.string().trim().min(2).max(60),
   slug: z.string().trim().min(2).max(64).optional(),
   href: z.string().trim().url("Enter a valid http(s):// website URL."),
+  githubUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (v) => v === "" || Boolean(normalizeGitHubRepoUrl(v)),
+      "Enter a valid GitHub repository URL (e.g. https://github.com/owner/repo or owner/repo)."
+    )
+    .optional()
+    .or(z.literal("")),
   badge: z.string().trim().max(32).optional().default("SSE App"),
   description: z.string().trim().max(240).optional().default(""),
   icon: z.string().trim().url().optional().or(z.literal("")),
@@ -98,6 +109,7 @@ export async function POST(req: Request) {
     slug,
     name: parsed.data.name,
     href: parsed.data.href.replace(/\/+$/, ""),
+    githubUrl: normalizeGitHubRepoUrl(parsed.data.githubUrl),
     badge: parsed.data.badge || "SSE App",
     description: parsed.data.description || "",
     icon: parsed.data.icon || null,
@@ -162,6 +174,9 @@ export async function PATCH(req: Request) {
   const updates: Record<string, unknown> = { updatedAt: new Date() };
   if (parsed.data.name !== undefined) updates.name = parsed.data.name;
   if (parsed.data.href !== undefined) updates.href = parsed.data.href.replace(/\/+$/, "");
+  if (parsed.data.githubUrl !== undefined) {
+    updates.githubUrl = normalizeGitHubRepoUrl(parsed.data.githubUrl);
+  }
   if (parsed.data.badge !== undefined) updates.badge = parsed.data.badge;
   if (parsed.data.description !== undefined) updates.description = parsed.data.description;
   if (parsed.data.icon !== undefined) updates.icon = parsed.data.icon || null;

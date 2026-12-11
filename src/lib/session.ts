@@ -87,6 +87,8 @@ export interface AuthSessionContext {
   isOwner: boolean;
   isAdmin: boolean;
   isHead: boolean;
+  sseBrandingApproved: boolean;
+  canUseSseBranding: boolean;
   ban: AccountBanInfo;
   scheduledDeletion: ScheduledDeletionInfo | null;
   impersonation: ImpersonationInfo | null;
@@ -497,6 +499,13 @@ async function buildContextForUser(params: {
     isOwner: roleState.isOwner,
     isAdmin: roleState.isAdmin,
     isHead: roleState.isHead,
+    sseBrandingApproved: Boolean(userDoc?.sseBrandingAllowed),
+    canUseSseBranding: Boolean(
+      roleState.isOwner ||
+        roleState.isHead ||
+        roleState.isEnvAdmin ||
+        userDoc?.sseBrandingAllowed
+    ),
     ban,
     scheduledDeletion,
     impersonation: params.impersonation,

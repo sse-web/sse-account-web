@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAuthSession, getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections, userDocMatch, userIdFilter } from "@/lib/mongodb";
 import { BANNER_PRESETS } from "@/lib/account-features";
+import { validateSseBrandingFields } from "@/lib/sse-branding";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -104,6 +105,25 @@ export async function PATCH(req: Request) {
   } = parsed.data;
   const cleanEmail = email.toLowerCase();
   const cleanUsername = username ? username.toLowerCase() : null;
+
+  if (!ctx.canUseSseBranding) {
+    const brandCheck = validateSseBrandingFields({
+      name,
+      username: cleanUsername,
+      bio: bio || null,
+    });
+    if (!brandCheck.ok) {
+      return NextResponse.json(
+        {
+          error: brandCheck.message,
+          code: "SSE_BRANDING_RESTRICTED",
+          blockedFields: brandCheck.blockedFields,
+        },
+        { status: 403 }
+      );
+    }
+  }
+
   const { users } = await getAuthCollections();
 
   if (cleanEmail !== ctx.email.toLowerCase()) {

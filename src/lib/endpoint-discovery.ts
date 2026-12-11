@@ -51,6 +51,8 @@ export const SSE_ACCOUNTS_OWN_ENDPOINTS: Array<{
   { method: "GET", path: "/api/me", description: "Return active SSE Accounts session user context.", protected: true },
   { method: "GET", path: "/api/account/profile", description: "Read current account profile, banner, and privacy settings.", protected: true },
   { method: "PATCH", path: "/api/account/profile", description: "Update display name, username, bio, avatar, banner, or privacy.", protected: true },
+  { method: "GET", path: "/api/account/sse-request", description: "Check SSE brand-name permission status and latest Owner approval request.", protected: true },
+  { method: "POST", path: "/api/account/sse-request", description: "Submit a request to the Owner to use reserved SSE branding in profile fields.", protected: true },
   { method: "GET", path: "/api/account/badges", description: "List earned badges and pinned profile highlights.", protected: true },
   { method: "PATCH", path: "/api/account/badges", description: "Update pinned highlight badges on public profile.", protected: true },
   { method: "GET", path: "/api/account/consents", description: "List connected OAuth websites and granted scopes.", protected: true },
