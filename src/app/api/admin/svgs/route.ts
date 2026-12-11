@@ -9,6 +9,7 @@ import {
   normalizeSvgSlug,
   sanitizeSvgMarkup,
 } from "@/lib/svgs";
+import { invalidateAppsCache } from "@/lib/ecosystem-apps";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -93,6 +94,7 @@ export async function POST(req: Request) {
   });
 
   invalidateSvgsCache();
+  invalidateAppsCache();
   return NextResponse.json({ ok: true, slug }, { status: 201, headers: NO_CACHE });
 }
 
@@ -139,6 +141,7 @@ export async function PATCH(req: Request) {
 
   await svgAssets.updateOne({ slug }, { $set: updates });
   invalidateSvgsCache();
+  invalidateAppsCache();
   return NextResponse.json({ ok: true, slug }, { status: 200, headers: NO_CACHE });
 }
 
@@ -155,5 +158,6 @@ export async function DELETE(req: Request) {
   const { svgAssets } = await getAuthCollections();
   await svgAssets.deleteOne({ slug });
   invalidateSvgsCache();
+  invalidateAppsCache();
   return NextResponse.json({ ok: true }, { status: 200, headers: NO_CACHE });
 }

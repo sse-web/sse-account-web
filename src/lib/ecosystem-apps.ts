@@ -1,5 +1,6 @@
 import type { Document } from "mongodb";
 import { getAuthCollections, serializeDoc } from "./mongodb";
+import { listSvgAssets } from "./svgs";
 
 export type EcosystemIconKind = "vault" | "tournament" | "nexus" | "store" | "app";
 
@@ -15,6 +16,7 @@ export interface SseEcosystemApp {
   description: string;
   badge: string;
   icon: string | null;
+  iconSvg: string | null;
   svgSlug: string | null;
   iconKind: EcosystemIconKind;
   accent: string;
@@ -77,6 +79,7 @@ function serializeAppDoc(doc: Document): SseEcosystemApp | null {
       typeof doc.icon === "string" && /^https?:\/\/.+/i.test(doc.icon.trim())
         ? doc.icon.trim()
         : null,
+    iconSvg: null,
     svgSlug:
       typeof doc.svgSlug === "string" && doc.svgSlug.trim()
         ? doc.svgSlug.trim()
@@ -130,14 +133,26 @@ export async function getSseEcosystemApps(opts?: {
     await ensureAppsIndex();
     const { studioApps } = await getAuthCollections();
     const filter = opts?.includeDisabled ? {} : { enabled: { $ne: false } };
-    const docs = await studioApps
-      .find(filter)
-      .sort({ sortOrder: 1, createdAt: 1 })
-      .toArray();
+    const [docs, svgAssets] = await Promise.all([
+      studioApps.find(filter).sort({ sortOrder: 1, createdAt: 1 }).toArray(),
+      listSvgAssets({ page: "apps" }).catch(() => []),
+    ]);
+
+    const svgLookup = new Map<string, string>();
+    for (const asset of svgAssets) {
+      if (asset.slug && asset.svg) {
+        svgLookup.set(asset.slug, asset.svg);
+        svgLookup.set(`svg:${asset.slug}`, asset.svg);
+      }
+    }
 
     const data = docs
       .map(serializeAppDoc)
-      .filter((a): a is SseEcosystemApp => a !== null);
+      .filter((a): a is SseEcosystemApp => a !== null)
+      .map((app) => ({
+        ...app,
+        iconSvg: app.svgSlug ? svgLookup.get(app.svgSlug) ?? null : null,
+      }));
     cachedAppsMap.set(key, { data, expiresAt: Date.now() + APPS_CACHE_TTL_MS });
     return data;
   } catch {

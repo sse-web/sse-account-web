@@ -150,6 +150,7 @@ export function AccountSwitcher({
         <button
           type="button"
           onClick={toggleMenu}
+          aria-expanded={open}
           className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
         >
           {user.image ? (
@@ -204,7 +205,7 @@ export function AccountSwitcher({
 
       {open && (
         <div
-          className={`animate-sheet-up z-50 w-full rounded-2xl border border-slate-700/90 bg-[#0b1120] p-2 shadow-2xl ${
+          className={`animate-popover-in sse-popover-shadow z-50 w-full rounded-2xl border border-slate-700/90 bg-[#0b1120] p-2 ${
             compact ? "mt-2" : "absolute bottom-full left-0 mb-2"
           }`}
         >
@@ -237,10 +238,10 @@ export function AccountSwitcher({
                 return (
                   <div
                     key={item.userId}
-                    className={`flex items-center justify-between gap-1.5 rounded-xl px-2 py-1.5 transition ${
+                    className={`flex items-center justify-between gap-1.5 rounded-xl border px-2 py-1.5 transition ${
                       item.isActive
-                        ? "bg-indigo-600/20 text-white"
-                        : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+                        ? "border-indigo-500/35 bg-indigo-600/20 text-white"
+                        : "border-transparent text-slate-300 hover:bg-slate-800/80 hover:text-white"
                     }`}
                   >
                     <button

@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
-  ExternalLink,
   Loader2,
   Save,
 } from "lucide-react";
@@ -392,32 +391,39 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Launcher Tile Preview
             </div>
-            <div className="mx-auto max-w-[170px] rounded-xl border border-slate-800 bg-slate-950/90 p-3">
-              <div className="flex items-center justify-between">
-                {icon.trim() ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+            <div className="mx-auto flex w-28 flex-col items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/90 p-3 text-center">
+              {icon.trim() ? (
+                <span
+                  className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl p-1.5"
+                  style={{
+                    backgroundColor: `${accent}16`,
+                    border: `1px solid ${accent}35`,
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={icon}
                     alt={name || "Preview"}
-                    className="h-8 w-8 rounded-lg object-cover"
+                    className="h-full w-full rounded-lg object-contain"
                   />
-                ) : (
-                  <span
-                    className="flex h-8 w-8 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: `${accent}22`, color: accent }}
-                  >
-                    <ScopeIcon icon={svgSlug || "globe"} className="h-4 w-4" />
-                  </span>
-                )}
-                <ExternalLink className="h-3 w-3 text-slate-500" />
+                </span>
+              ) : (
+                <span
+                  className="flex h-10 w-10 items-center justify-center rounded-xl"
+                  style={{
+                    backgroundColor: `${accent}1a`,
+                    color: accent,
+                    border: `1px solid ${accent}3d`,
+                  }}
+                >
+                  <ScopeIcon icon={svgSlug || "globe"} className="h-5 w-5" />
+                </span>
+              )}
+              <div className="w-full truncate text-[11px] font-bold text-white">
+                {name || "App Name"}
               </div>
-              <div className="mt-2.5">
-                <div className="truncate text-xs font-bold text-white">
-                  {name || "App Name"}
-                </div>
-                <div className="truncate text-[10px] text-slate-400">
-                  {badge || "SSE App"}
-                </div>
+              <div className="max-w-full truncate rounded bg-slate-900 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-slate-400">
+                {badge || "SSE App"}
               </div>
             </div>
           </div>

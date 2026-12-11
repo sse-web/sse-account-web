@@ -346,10 +346,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         key={href}
         href={href}
         style={{ animationDelay: `${Math.min(staggerIdx * 28, 280)}ms` }}
-        className={`animate-menu-item flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
+        className={`animate-menu-item flex items-center gap-2.5 rounded-xl border px-3 py-2 text-sm font-medium transition ${
           active
-            ? "bg-indigo-600/20 text-indigo-300"
-            : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
+            ? "border-indigo-500/35 bg-indigo-600/20 font-semibold text-indigo-300"
+            : "border-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white"
         }`}
       >
         <Icon className="h-4 w-4 shrink-0" />
@@ -366,8 +366,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-[#07090e] text-slate-100 lg:flex">
       {/* Desktop Fixed Left Sidebar */}
-      <aside className="hidden border-slate-800/80 bg-[#0a0d14] lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-slate-800/80 lg:bg-[#0a0d14]">
-        <div className="flex h-16 items-center justify-between gap-1 border-b border-slate-800/80 px-3.5">
+      <aside className="hidden border-slate-800/80 bg-[#0a0d14] lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-[17rem] lg:flex-col lg:border-r lg:border-slate-800/80 lg:bg-[#0a0d14]">
+        <div className="flex h-16 items-center justify-between gap-2 border-b border-slate-800/80 px-3">
           <Link
             href={isDevelopersArea ? "/developers" : isStudioArea ? "/studio" : "/"}
             className="flex min-w-0 items-center gap-2.5"
@@ -399,7 +399,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </Link>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
             <AppLauncher align="left" />
             <ThemeCustomizer theme={theme} onChange={updateTheme} align="left" />
           </div>
@@ -607,7 +607,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })
             }
             aria-label="Toggle Dark or Light Mode"
-            className="rounded-xl border border-slate-800 bg-slate-900/90 p-2 text-slate-200 transition hover:border-indigo-500 active:scale-95"
+            title={theme.mode === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            className="inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-xl border border-slate-800 bg-slate-900/90 text-slate-200 transition hover:border-indigo-500/60 hover:bg-slate-800/80 active:scale-95"
           >
             {theme.mode === "light" ? (
               <Moon className="h-4 w-4 text-indigo-400" />
@@ -619,7 +620,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content Wrapper */}
-      <div className="sse-main-shell flex min-w-0 flex-1 flex-col lg:pl-64">
+      <div className="sse-main-shell flex min-w-0 flex-1 flex-col lg:pl-[17rem]">
         {/* Safe Admin Impersonation Banner */}
         {user?.impersonation?.active && (
           <div className="border-b border-amber-500/40 bg-amber-500/15 px-4 py-2.5 text-xs text-amber-200">
@@ -900,10 +901,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2 px-2">
                 <Search className="h-4 w-4 shrink-0 text-slate-400" />
                 <input
+                  autoFocus
                   value={quickFilter}
                   onChange={(e) => setQuickFilter(e.target.value)}
                   placeholder="Find page..."
-                  className="w-36 bg-transparent text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                  className="w-40 bg-transparent text-xs text-white placeholder:text-slate-500 focus:outline-none"
                 />
               </div>
             ) : (

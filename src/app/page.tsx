@@ -1,4 +1,6 @@
+import Link from "next/link";
 import {
+  ArrowRight,
   ExternalLink,
   Globe,
   KeyRound,
@@ -101,7 +103,7 @@ export default async function HomePage() {
 
       {/* Feature Highlights */}
       <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 transition hover:-translate-y-0.5 hover:border-indigo-500/40">
           <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
             <ShieldCheck className="h-5 w-5" />
           </div>
@@ -114,7 +116,7 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 transition hover:-translate-y-0.5 hover:border-indigo-500/40">
           <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
             <Globe className="h-5 w-5" />
           </div>
@@ -128,7 +130,7 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 transition hover:-translate-y-0.5 hover:border-indigo-500/40">
           <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/15 text-violet-400">
             <KeyRound className="h-5 w-5" />
           </div>
@@ -142,36 +144,64 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Official Ecosystem Portals (Dynamically Loaded from First-Party OAuth Clients) */}
+      {/* Official Ecosystem Portals (Dynamically Loaded from Studio Apps) */}
       {ecosystemApps.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-bold text-white">
-            Powered by {SITE_SETTINGS.siteName}
-          </h2>
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-white">
+              Powered by {SITE_SETTINGS.siteName}
+            </h2>
+            <Link
+              href="/apps"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-300 transition hover:underline"
+            >
+              View All Apps ({ecosystemApps.length})
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {ecosystemApps.map((app) => (
+            {ecosystemApps.slice(0, 6).map((app) => (
               <div
                 key={app.clientId}
-                className="flex items-start justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5"
+                className="group flex items-start justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 transition hover:-translate-y-0.5 hover:border-indigo-500/50 hover:bg-slate-900"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  {app.icon ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={app.icon}
-                      alt={app.name}
-                      className="mt-0.5 h-9 w-9 shrink-0 rounded-xl object-cover"
+                  {app.iconSvg ? (
+                    <div
+                      className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-2 [&>svg]:h-full [&>svg]:w-full"
+                      style={{
+                        backgroundColor: `${app.accent}1a`,
+                        color: app.accent,
+                        border: `1px solid ${app.accent}3d`,
+                      }}
+                      dangerouslySetInnerHTML={{ __html: app.iconSvg }}
                     />
+                  ) : app.icon ? (
+                    <div
+                      className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl p-1.5"
+                      style={{
+                        backgroundColor: `${app.accent}16`,
+                        border: `1px solid ${app.accent}35`,
+                      }}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={app.icon}
+                        alt={app.name}
+                        className="h-full w-full rounded-lg object-contain"
+                      />
+                    </div>
                   ) : (
                     <div
-                      className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold"
+                      className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold"
                       style={{
-                        backgroundColor: `${app.accent}22`,
+                        backgroundColor: `${app.accent}1a`,
                         color: app.accent,
+                        border: `1px solid ${app.accent}3d`,
                       }}
                     >
                       {app.svgSlug ? (
-                        <ScopeIcon icon={app.svgSlug} className="h-4 w-4" />
+                        <ScopeIcon icon={app.svgSlug} className="h-5 w-5" />
                       ) : (
                         app.name.slice(0, 2).toUpperCase()
                       )}

@@ -258,8 +258,32 @@ html.light .text-violet-300 {
 html.light .text-violet-400 {
   color: #7c3aed !important;
 }
+html.light .text-pink-300 {
+  color: #be185d !important;
+}
+html.light .text-pink-400 {
+  color: #db2777 !important;
+}
+html.light .text-blue-300 {
+  color: #1d4ed8 !important;
+}
+html.light .text-blue-400 {
+  color: #2563eb !important;
+}
 
-/* Soft floating dock & card elevation in Light Mode */
+/* Crisp popover & floating elevation in Dark & Light modes */
+.sse-popover-shadow {
+  box-shadow: 0 22px 56px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+html.light .sse-popover-shadow {
+  box-shadow: 0 20px 54px -12px rgba(15, 23, 42, 0.18), 0 2px 8px -2px rgba(15, 23, 42, 0.08) !important;
+}
+html.light .shadow-2xl {
+  box-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.14) !important;
+}
+html.light .shadow-xl {
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.12) !important;
+}
 html.light .shadow-\[0_10px_35px_rgba\(0\,0\,0\,0\.65\)\] {
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14) !important;
 }
@@ -342,8 +366,17 @@ html.light .hover\:bg-\[\#4752C4\]:hover * {
 .accent-indigo-500 {
   accent-color: var(--accent-600) !important;
 }
-.ring-indigo-400 {
-  --tw-ring-color: var(--accent-400) !important;
+.ring-indigo-400,
+.ring-indigo-400\/25 {
+  --tw-ring-color: var(--accent-glow) !important;
+}
+.hover\:bg-indigo-500\/10:hover,
+.hover\:bg-indigo-500\/20:hover {
+  background-color: var(--accent-soft) !important;
+}
+.hover\:text-indigo-300:hover,
+.group:hover .group-hover\:text-indigo-300 {
+  color: var(--accent-400) !important;
 }
 .border-t-indigo-400,
 .border-t-indigo-500 {
@@ -407,6 +440,21 @@ html.light .hover\:bg-\[\#4752C4\]:hover * {
 
 .animate-backdrop-in {
   animation: sheetBackdropIn 0.22s ease-out forwards;
+}
+
+@keyframes popoverIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-popover-in {
+  animation: popoverIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-sheet-up {
@@ -556,6 +604,26 @@ input[type="radio"] {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Subtle adaptive scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-border) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--surface-border);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--surface-hover);
 }
 
 /* Rock-solid Fixed Mobile Header (never scrolls away inside Vault Android APK) */

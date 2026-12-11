@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  ExternalLink,
+  ArrowUpRight,
   LayoutGrid,
+  Pin,
   Search,
   Sparkles,
 } from "lucide-react";
@@ -13,13 +14,91 @@ import { SITE_SETTINGS } from "@/lib/site-settings";
 import { ScopeIcon } from "@/components/ScopeIcon";
 import type { SseEcosystemApp } from "@/lib/ecosystem-apps";
 
+function getInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase() || "APP";
+}
+
+function AppCardIcon({ app }: { app: SseEcosystemApp }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (app.iconSvg) {
+    return (
+      <span
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl p-2 shadow-sm transition-transform duration-150 group-hover:scale-105 [&>svg]:h-full [&>svg]:w-full"
+        style={{
+          backgroundColor: `${app.accent}1a`,
+          color: app.accent,
+          border: `1px solid ${app.accent}3d`,
+        }}
+        dangerouslySetInnerHTML={{ __html: app.iconSvg }}
+      />
+    );
+  }
+
+  if (app.icon && !imgFailed) {
+    return (
+      <span
+        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl p-1.5 shadow-sm transition-transform duration-150 group-hover:scale-105"
+        style={{
+          backgroundColor: `${app.accent}16`,
+          border: `1px solid ${app.accent}35`,
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={app.icon}
+          alt={app.name}
+          onError={() => setImgFailed(true)}
+          className="h-full w-full rounded-xl object-contain"
+        />
+      </span>
+    );
+  }
+
+  if (app.svgSlug) {
+    return (
+      <span
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-sm transition-transform duration-150 group-hover:scale-105"
+        style={{
+          backgroundColor: `${app.accent}1a`,
+          color: app.accent,
+          border: `1px solid ${app.accent}3d`,
+        }}
+      >
+        <ScopeIcon icon={app.svgSlug} className="h-5 w-5" />
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-xs font-extrabold shadow-sm transition-transform duration-150 group-hover:scale-105"
+      style={{
+        backgroundColor: `${app.accent}1c`,
+        color: app.accent,
+        border: `1px solid ${app.accent}3f`,
+      }}
+    >
+      {getInitials(app.name)}
+    </span>
+  );
+}
+
 export default function PublicAppsPage() {
   const [apps, setApps] = useState<SseEcosystemApp[]>([]);
   const [query, setQuery] = useState("");
   const [badgeFilter, setBadgeFilter] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [currentHost, setCurrentHost] = useState("");
 
   useEffect(() => {
+    setCurrentHost(
+      window.location.hostname.replace(/^www\./i, "").toLowerCase()
+    );
     setLoading(true);
     fetch("/api/apps")
       .then((r) => (r.ok ? r.json() : null))
@@ -89,7 +168,7 @@ export default function PublicAppsPage() {
                 className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                   badgeFilter === "all"
                     ? "bg-indigo-600 text-white"
-                    : "border border-slate-800 bg-slate-950/70 text-slate-300 hover:text-white"
+                    : "border border-slate-800 bg-slate-950/70 text-slate-300 hover:border-indigo-500/40 hover:text-white"
                 }`}
               >
                 All ({apps.length})
@@ -102,7 +181,7 @@ export default function PublicAppsPage() {
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                     badgeFilter === b
                       ? "bg-indigo-600 text-white"
-                      : "border border-slate-800 bg-slate-950/70 text-slate-300 hover:text-white"
+                      : "border border-slate-800 bg-slate-950/70 text-slate-300 hover:border-indigo-500/40 hover:text-white"
                   }`}
                 >
                   {b}
@@ -116,7 +195,7 @@ export default function PublicAppsPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search apps or domains..."
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white"
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
               />
             </div>
           </div>
@@ -129,7 +208,7 @@ export default function PublicAppsPage() {
           {[0, 1, 2, 3, 4, 5].map((n) => (
             <div
               key={n}
-              className="h-36 animate-pulse rounded-3xl bg-slate-900/70"
+              className="h-40 animate-pulse rounded-3xl border border-slate-800/60 bg-slate-900/70"
             />
           ))}
         </div>
@@ -149,63 +228,70 @@ export default function PublicAppsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((app) => (
-            <a
-              key={app.slug}
-              href={app.href}
-              target="_blank"
-              rel="noreferrer"
-              className="group flex flex-col justify-between gap-4 rounded-3xl border border-slate-800 bg-slate-900/70 p-5 transition hover:border-indigo-500/60 hover:bg-slate-900"
-            >
-              <div className="flex items-start gap-3.5">
-                {app.icon ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={app.icon}
-                    alt={app.name}
-                    className="h-11 w-11 shrink-0 rounded-2xl object-cover"
-                  />
-                ) : (
-                  <span
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
-                    style={{
-                      backgroundColor: `${app.accent}22`,
-                      color: app.accent,
-                    }}
-                  >
-                    <ScopeIcon
-                      icon={app.svgSlug || "globe"}
-                      className="h-5 w-5"
-                    />
-                  </span>
-                )}
+          {filtered.map((app) => {
+            const cleanDomain = app.domain.replace(/^www\./i, "").toLowerCase();
+            const isCurrent =
+              Boolean(currentHost) && cleanDomain === currentHost;
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <h2 className="truncate text-sm font-extrabold text-white group-hover:text-indigo-300">
-                      {app.name}
-                    </h2>
-                    <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
-                      {app.badge}
-                    </span>
+            return (
+              <a
+                key={app.slug}
+                href={app.href}
+                target={isCurrent ? undefined : "_blank"}
+                rel={isCurrent ? undefined : "noopener noreferrer"}
+                className={`group flex flex-col justify-between gap-4 rounded-3xl border p-5 transition duration-150 hover:-translate-y-0.5 ${
+                  isCurrent
+                    ? "border-indigo-500/50 bg-indigo-500/10"
+                    : "border-slate-800 bg-slate-900/70 hover:border-indigo-500/60 hover:bg-slate-900"
+                }`}
+              >
+                <div className="flex items-start gap-3.5">
+                  <AppCardIcon app={app} />
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h2 className="truncate text-sm font-extrabold text-white transition-colors group-hover:text-indigo-300">
+                        {app.name}
+                      </h2>
+                      {isCurrent ? (
+                        <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-indigo-300">
+                          Here
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
+                          {app.badge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="line-clamp-2 text-xs leading-relaxed text-slate-400">
+                      {app.description}
+                    </p>
                   </div>
-                  <p className="line-clamp-2 text-xs leading-relaxed text-slate-400">
-                    {app.description}
-                  </p>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
-                <span className="truncate font-mono text-[11px] text-slate-500">
-                  {app.domain}
-                </span>
-                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-indigo-400 group-hover:text-indigo-300">
-                  Open
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </span>
-              </div>
-            </a>
-          ))}
+                <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate font-mono text-[11px] text-slate-500">
+                      {app.domain}
+                    </span>
+                    {app.showInLauncher && (
+                      <span
+                        title="Pinned in SSE App Launcher"
+                        className="inline-flex shrink-0 items-center gap-0.5 rounded bg-slate-950/80 px-1.5 py-0.5 text-[9px] font-bold text-slate-400"
+                      >
+                        <Pin className="h-2.5 w-2.5 text-indigo-400" />
+                        Pinned
+                      </span>
+                    )}
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-indigo-400 group-hover:text-indigo-300">
+                    {isCurrent ? "Current" : "Open"}
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </a>
+            );
+          })}
         </div>
       )}
     </div>

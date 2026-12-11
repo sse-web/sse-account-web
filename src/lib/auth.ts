@@ -273,9 +273,6 @@ function createAuthInstance(activeScopes: string[]) {
   },
   advanced: {
     useSecureCookies: isHttps,
-    database: {
-      joins: true,
-    },
     defaultCookieAttributes: {
       sameSite: "lax",
       httpOnly: true,

@@ -8,6 +8,7 @@ const TIMEOUT_MS = SITE_SETTINGS.features.networkTimeoutMs;
 
 export function GlobalNetworkMonitor() {
   const [activeRequests, setActiveRequests] = useState(0);
+  const [visible, setVisible] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const pathnameRef = useRef(pathname);
@@ -17,6 +18,15 @@ export function GlobalNetworkMonitor() {
     pathnameRef.current = pathname;
     routerRef.current = router;
   }, [pathname, router]);
+
+  useEffect(() => {
+    if (activeRequests === 0) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), 250);
+    return () => window.clearTimeout(timer);
+  }, [activeRequests]);
 
   // Install fetch wrapper ONCE so route transitions never break or abort in-flight requests
   useEffect(() => {
@@ -73,7 +83,7 @@ export function GlobalNetworkMonitor() {
     };
   }, []);
 
-  if (activeRequests === 0) return null;
+  if (!visible || activeRequests === 0) return null;
 
   return (
     <>
