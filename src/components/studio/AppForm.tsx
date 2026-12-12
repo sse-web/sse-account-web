@@ -11,9 +11,10 @@ import {
 } from "lucide-react";
 import { ColorPickerField } from "@/components/ColorPickerField";
 import { ScopeIcon } from "@/components/ScopeIcon";
+import { AppTagCombobox } from "@/components/studio/AppTagCombobox";
 import { SvgPickerCombobox } from "@/components/studio/SvgPickerCombobox";
 import { SCOPE_ICON_OPTIONS } from "@/lib/scope-constants";
-import type { SseEcosystemApp } from "@/lib/ecosystem-apps";
+import type { AppTagSummary, SseEcosystemApp } from "@/lib/ecosystem-apps";
 
 const APP_SWATCHES = [
   "#6366f1",
@@ -37,6 +38,7 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
   const [pinnedCount, setPinnedCount] = useState(0);
   const [maxLauncherApps, setMaxLauncherApps] = useState(6);
   const [wasPinned, setWasPinned] = useState(false);
+  const [availableTags, setAvailableTags] = useState<AppTagSummary[]>([]);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -66,6 +68,25 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
           (a) => a.enabled && a.showInLauncher
         ).length;
         setPinnedCount(currentPinned);
+
+        if (Array.isArray(d?.availableTags)) {
+          setAvailableTags(d.availableTags as AppTagSummary[]);
+        } else {
+          const tagMap = new Map<string, AppTagSummary>();
+          for (const item of list) {
+            const clean = (item.badge || "").trim();
+            if (!clean) continue;
+            const key = clean.toLowerCase();
+            const existing = tagMap.get(key);
+            if (existing) existing.count += 1;
+            else tagMap.set(key, { name: clean, count: 1 });
+          }
+          setAvailableTags(
+            Array.from(tagMap.values()).sort(
+              (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+            )
+          );
+        }
 
         if (editSlug) {
           const found = list.find(
@@ -255,14 +276,25 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-300">
-                  Short Tag / Subtitle
+                  Short Tag / Category
                 </label>
-                <input
-                  maxLength={32}
+                <AppTagCombobox
                   value={badge}
-                  onChange={(e) => setBadge(e.target.value)}
-                  placeholder="e.g. Tournaments, Vault, Bot Hub"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-white"
+                  onChange={setBadge}
+                  options={availableTags}
+                  onCreateTag={(newTag) => {
+                    setAvailableTags((prev) => {
+                      if (
+                        prev.some(
+                          (t) => t.name.toLowerCase() === newTag.toLowerCase()
+                        )
+                      ) {
+                        return prev;
+                      }
+                      return [...prev, { name: newTag, count: 0 }];
+                    });
+                  }}
+                  placeholder="Search tags or type a new one..."
                 />
               </div>
             </div>

@@ -5,6 +5,18 @@ All notable changes to **SSE Accounts Web** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.1] - 2026-12-12
+
+### Added
+- **Creatable App Tag Dropdown (`src/components/studio/AppTagCombobox.tsx`, `src/lib/ecosystem-apps.ts`):**
+  - Replaced the plain text tag input in **Studio → Apps** (`AppForm.tsx`) with a searchable, creatable dropdown matching SSE Icons' combobox UX.
+  - Automatically scans all apps in MongoDB (`collectAppTagsFromApps`) to gather and deduplicate every existing tag (e.g. `Discord App`, `SSE Central SSO`, `Study`) along with app usage counts, returned via `availableTags` in `GET /api/admin/studio-apps` and `GET /api/apps`.
+  - Typing a tag that does not exist yet reveals a 1-click **`+ Create "<tag>"`** button (also triggered via `Enter`) that adds and selects it immediately.
+- **Tag Filter Dropdowns (`src/app/studio/apps/page.tsx`, `src/app/apps/page.tsx`):** Added tag filter dropdowns with per-tag counts across both Studio Apps and the public `/apps` directory.
+
+### Changed
+- Updated `package.json`, `package-lock.json`, and `/api/endpoints` version to `3.7.1`.
+
 ## [3.7.0] - 2026-12-11
 
 ### Added

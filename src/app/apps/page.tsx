@@ -9,10 +9,11 @@ import {
   Pin,
   Search,
   Sparkles,
+  Tag,
 } from "lucide-react";
 import { SITE_SETTINGS } from "@/lib/site-settings";
 import { ScopeIcon } from "@/components/ScopeIcon";
-import type { SseEcosystemApp } from "@/lib/ecosystem-apps";
+import type { AppTagSummary, SseEcosystemApp } from "@/lib/ecosystem-apps";
 
 function getInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -90,6 +91,7 @@ function AppCardIcon({ app }: { app: SseEcosystemApp }) {
 
 export default function PublicAppsPage() {
   const [apps, setApps] = useState<SseEcosystemApp[]>([]);
+  const [apiTags, setApiTags] = useState<AppTagSummary[]>([]);
   const [query, setQuery] = useState("");
   const [badgeFilter, setBadgeFilter] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -106,20 +108,39 @@ export default function PublicAppsPage() {
         if (Array.isArray(d?.apps)) {
           setApps(d.apps);
         }
+        if (Array.isArray(d?.availableTags)) {
+          setApiTags(d.availableTags as AppTagSummary[]);
+        }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  const badges = useMemo(
-    () => Array.from(new Set(apps.map((a) => a.badge).filter(Boolean))),
-    [apps]
-  );
+  const tagOptions = useMemo(() => {
+    if (apiTags.length > 0) return apiTags;
+    const map = new Map<string, AppTagSummary>();
+    for (const a of apps) {
+      const clean = (a.badge || "").trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      const prev = map.get(key);
+      if (prev) prev.count += 1;
+      else map.set(key, { name: clean, count: 1 });
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+    );
+  }, [apiTags, apps]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return apps.filter((a) => {
-      if (badgeFilter !== "all" && a.badge !== badgeFilter) return false;
+      if (
+        badgeFilter !== "all" &&
+        a.badge.trim().toLowerCase() !== badgeFilter.toLowerCase()
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         a.name.toLowerCase().includes(q) ||
@@ -159,35 +180,54 @@ export default function PublicAppsPage() {
           </Link>
         </div>
 
-        {/* Search & Category Filters */}
+        {/* Search & Tag Dropdown / Filter Chips */}
         {apps.length > 0 && (
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setBadgeFilter("all")}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                  badgeFilter === "all"
-                    ? "bg-indigo-600 text-white"
-                    : "border border-slate-800 bg-slate-950/70 text-slate-300 hover:border-indigo-500/40 hover:text-white"
-                }`}
-              >
-                All ({apps.length})
-              </button>
-              {badges.map((b) => (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-56">
+                <Tag className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-indigo-400" />
+                <select
+                  value={badgeFilter}
+                  onChange={(e) => setBadgeFilter(e.target.value)}
+                  aria-label="Filter apps by tag"
+                  className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs font-semibold text-white focus:border-indigo-500 focus:outline-none"
+                >
+                  <option value="all">All Tags ({apps.length})</option>
+                  {tagOptions.map((t) => (
+                    <option key={t.name.toLowerCase()} value={t.name}>
+                      {t.name} ({t.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="hidden flex-wrap gap-1.5 md:flex">
                 <button
-                  key={b}
                   type="button"
-                  onClick={() => setBadgeFilter(b)}
+                  onClick={() => setBadgeFilter("all")}
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                    badgeFilter === b
+                    badgeFilter === "all"
                       ? "bg-indigo-600 text-white"
                       : "border border-slate-800 bg-slate-950/70 text-slate-300 hover:border-indigo-500/40 hover:text-white"
                   }`}
                 >
-                  {b}
+                  All ({apps.length})
                 </button>
-              ))}
+                {tagOptions.slice(0, 6).map((t) => (
+                  <button
+                    key={t.name.toLowerCase()}
+                    type="button"
+                    onClick={() => setBadgeFilter(t.name)}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                      badgeFilter.toLowerCase() === t.name.toLowerCase()
+                        ? "bg-indigo-600 text-white"
+                        : "border border-slate-800 bg-slate-950/70 text-slate-300 hover:border-indigo-500/40 hover:text-white"
+                    }`}
+                  >
+                    {t.name} ({t.count})
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="relative sm:w-64">
@@ -195,7 +235,7 @@ export default function PublicAppsPage() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search apps or domains..."
+                placeholder="Search apps, tags, or domains..."
                 className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
               />
             </div>

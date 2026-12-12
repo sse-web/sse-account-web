@@ -6,6 +6,11 @@ export type EcosystemIconKind = "vault" | "tournament" | "nexus" | "store" | "ap
 
 export const MAX_LAUNCHER_APPS = 6;
 
+export interface AppTagSummary {
+  name: string;
+  count: number;
+}
+
 export interface SseEcosystemApp {
   id: string;
   slug: string;
@@ -33,6 +38,73 @@ export function normalizeAppSlug(input: string): string {
     .replace(/[^a-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 64);
+}
+
+export function normalizeAppTag(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw.trim().replace(/\s+/g, " ").slice(0, 32);
+}
+
+/**
+ * Scans all app records and returns a deduplicated (case-insensitive) list of
+ * all existing tags/badges with usage counts, sorted by popularity then A-Z.
+ */
+export function collectAppTagsFromApps(
+  apps: Array<{ badge?: string | null; tags?: string[] | null }>
+): AppTagSummary[] {
+  const byKey = new Map<
+    string,
+    { labelCounts: Map<string, number>; total: number }
+  >();
+
+  const record = (rawTag: unknown) => {
+    const clean = normalizeAppTag(rawTag);
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    let entry = byKey.get(key);
+    if (!entry) {
+      entry = { labelCounts: new Map<string, number>(), total: 0 };
+      byKey.set(key, entry);
+    }
+    entry.total += 1;
+    entry.labelCounts.set(clean, (entry.labelCounts.get(clean) || 0) + 1);
+  };
+
+  for (const app of apps) {
+    const seenInApp = new Set<string>();
+    const addOnce = (rawTag: unknown) => {
+      const clean = normalizeAppTag(rawTag);
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (seenInApp.has(key)) return;
+      seenInApp.add(key);
+      record(clean);
+    };
+
+    if (app.badge) addOnce(app.badge);
+    if (Array.isArray(app.tags)) {
+      for (const t of app.tags) addOnce(t);
+    }
+  }
+
+  const out: AppTagSummary[] = [];
+  for (const entry of byKey.values()) {
+    let bestLabel = "";
+    let bestFreq = -1;
+    for (const [lbl, freq] of entry.labelCounts.entries()) {
+      if (freq > bestFreq) {
+        bestFreq = freq;
+        bestLabel = lbl;
+      }
+    }
+    if (bestLabel) {
+      out.push({ name: bestLabel, count: entry.total });
+    }
+  }
+
+  return out.sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+  );
 }
 
 function normalizeUrl(raw: string): { href: string; domain: string } | null {
@@ -104,7 +176,7 @@ function serializeAppDoc(doc: Document): SseEcosystemApp | null {
       typeof doc.description === "string" && doc.description.trim()
         ? doc.description.trim()
         : `Official SSE website (${parsed.domain}).`,
-    badge: String(doc.badge || "SSE App").trim(),
+    badge: normalizeAppTag(doc.badge) || "SSE App",
     icon:
       typeof doc.icon === "string" && /^https?:\/\/.+/i.test(doc.icon.trim())
         ? doc.icon.trim()
@@ -193,15 +265,18 @@ export async function getSseEcosystemApps(opts?: {
 export async function getLauncherEcosystemApps(): Promise<{
   launcherApps: SseEcosystemApp[];
   allApps: SseEcosystemApp[];
+  availableTags: AppTagSummary[];
   maxLauncherApps: number;
 }> {
   const allApps = await getSseEcosystemApps();
   const launcherApps = allApps
     .filter((a) => a.showInLauncher)
     .slice(0, MAX_LAUNCHER_APPS);
+  const availableTags = collectAppTagsFromApps(allApps);
   return {
     launcherApps,
     allApps,
+    availableTags,
     maxLauncherApps: MAX_LAUNCHER_APPS,
   };
 }

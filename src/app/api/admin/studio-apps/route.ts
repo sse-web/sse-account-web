@@ -4,10 +4,12 @@ import { getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections } from "@/lib/mongodb";
 import { canAccessStudio } from "@/lib/roles";
 import {
+  collectAppTagsFromApps,
   getSseEcosystemApps,
   invalidateAppsCache,
   MAX_LAUNCHER_APPS,
   normalizeAppSlug,
+  normalizeAppTag,
   normalizeGitHubRepoUrl,
 } from "@/lib/ecosystem-apps";
 
@@ -55,8 +57,9 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
   const apps = await getSseEcosystemApps({ includeDisabled: true });
+  const availableTags = collectAppTagsFromApps(apps);
   return NextResponse.json(
-    { apps, maxLauncherApps: MAX_LAUNCHER_APPS },
+    { apps, availableTags, maxLauncherApps: MAX_LAUNCHER_APPS },
     { status: 200, headers: NO_CACHE }
   );
 }
@@ -110,7 +113,7 @@ export async function POST(req: Request) {
     name: parsed.data.name,
     href: parsed.data.href.replace(/\/+$/, ""),
     githubUrl: normalizeGitHubRepoUrl(parsed.data.githubUrl),
-    badge: parsed.data.badge || "SSE App",
+    badge: normalizeAppTag(parsed.data.badge) || "SSE App",
     description: parsed.data.description || "",
     icon: parsed.data.icon || null,
     svgSlug: parsed.data.svgSlug || null,
@@ -177,7 +180,9 @@ export async function PATCH(req: Request) {
   if (parsed.data.githubUrl !== undefined) {
     updates.githubUrl = normalizeGitHubRepoUrl(parsed.data.githubUrl);
   }
-  if (parsed.data.badge !== undefined) updates.badge = parsed.data.badge;
+  if (parsed.data.badge !== undefined) {
+    updates.badge = normalizeAppTag(parsed.data.badge) || "SSE App";
+  }
   if (parsed.data.description !== undefined) updates.description = parsed.data.description;
   if (parsed.data.icon !== undefined) updates.icon = parsed.data.icon || null;
   if (parsed.data.svgSlug !== undefined) updates.svgSlug = parsed.data.svgSlug || null;

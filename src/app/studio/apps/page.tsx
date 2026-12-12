@@ -12,16 +12,19 @@ import {
   PinOff,
   Plus,
   Search,
+  Tag,
   Trash2,
 } from "lucide-react";
 import { ScopeIcon } from "@/components/ScopeIcon";
-import type { SseEcosystemApp } from "@/lib/ecosystem-apps";
+import type { AppTagSummary, SseEcosystemApp } from "@/lib/ecosystem-apps";
 
 export default function AppsStudioListPage() {
   const [apps, setApps] = useState<SseEcosystemApp[]>([]);
+  const [availableTags, setAvailableTags] = useState<AppTagSummary[]>([]);
   const [maxLauncherApps, setMaxLauncherApps] = useState(6);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [tagFilter, setTagFilter] = useState("all");
   const [busySlug, setBusySlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -41,6 +44,9 @@ export default function AppsStudioListPage() {
       if (res.ok) {
         const j = await res.json();
         setApps(j.apps || []);
+        if (Array.isArray(j.availableTags)) {
+          setAvailableTags(j.availableTags as AppTagSummary[]);
+        }
         if (j.maxLauncherApps) setMaxLauncherApps(Number(j.maxLauncherApps));
       } else {
         const j = await res.json().catch(() => ({}));
@@ -112,16 +118,23 @@ export default function AppsStudioListPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return apps;
-    return apps.filter(
-      (a) =>
+    return apps.filter((a) => {
+      if (
+        tagFilter !== "all" &&
+        a.badge.trim().toLowerCase() !== tagFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         a.name.toLowerCase().includes(q) ||
         a.slug.toLowerCase().includes(q) ||
         a.href.toLowerCase().includes(q) ||
         (a.githubUrl || "").toLowerCase().includes(q) ||
         a.badge.toLowerCase().includes(q)
-    );
-  }, [apps, query]);
+      );
+    });
+  }, [apps, query, tagFilter]);
 
   return (
     <div className="space-y-6">
@@ -169,14 +182,35 @@ export default function AppsStudioListPage() {
         </div>
       )}
 
-      <div className="relative sm:max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search apps by name, domain, or badge..."
-          className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white"
-        />
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="relative flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search apps by name, domain, or tag..."
+            className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white focus:border-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        {availableTags.length > 0 && (
+          <div className="relative sm:w-56">
+            <Tag className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-indigo-400" />
+            <select
+              value={tagFilter}
+              onChange={(e) => setTagFilter(e.target.value)}
+              aria-label="Filter apps by tag"
+              className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs font-semibold text-white focus:border-indigo-500 focus:outline-none"
+            >
+              <option value="all">All Tags ({apps.length})</option>
+              {availableTags.map((t) => (
+                <option key={t.name.toLowerCase()} value={t.name}>
+                  {t.name} ({t.count})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {loading ? (
