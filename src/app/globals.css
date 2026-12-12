@@ -337,7 +337,9 @@ html.light .hover\:bg-\[\#4752C4\]:hover * {
 }
 
 .text-indigo-400,
-.text-indigo-300 {
+.text-indigo-300,
+.text-indigo-200,
+.text-indigo-100 {
   color: var(--accent-400) !important;
 }
 .bg-indigo-500\/10,

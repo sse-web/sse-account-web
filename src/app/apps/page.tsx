@@ -9,9 +9,9 @@ import {
   Pin,
   Search,
   Sparkles,
-  Tag,
 } from "lucide-react";
 import { SITE_SETTINGS } from "@/lib/site-settings";
+import { AppTagFilterDropdown } from "@/components/AppTagFilterDropdown";
 import { ScopeIcon } from "@/components/ScopeIcon";
 import type { AppTagSummary, SseEcosystemApp } from "@/lib/ecosystem-apps";
 
@@ -184,21 +184,13 @@ export default function PublicAppsPage() {
         {apps.length > 0 && (
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-56">
-                <Tag className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-indigo-400" />
-                <select
+              <div className="w-full sm:w-56">
+                <AppTagFilterDropdown
                   value={badgeFilter}
-                  onChange={(e) => setBadgeFilter(e.target.value)}
-                  aria-label="Filter apps by tag"
-                  className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs font-semibold text-white focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="all">All Tags ({apps.length})</option>
-                  {tagOptions.map((t) => (
-                    <option key={t.name.toLowerCase()} value={t.name}>
-                      {t.name} ({t.count})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setBadgeFilter}
+                  options={tagOptions}
+                  totalCount={apps.length}
+                />
               </div>
 
               <div className="hidden flex-wrap gap-1.5 md:flex">

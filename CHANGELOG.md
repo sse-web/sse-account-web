@@ -5,6 +5,15 @@ All notable changes to **SSE Accounts Web** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.2] - 2026-12-12
+
+### Fixed
+- **Custom Portal Tag Filter Dropdown (`src/components/AppTagFilterDropdown.tsx`, `/apps`, `/studio/apps`):** Replaced native HTML `<select>` tag filters on both the public `/apps` directory and **Studio → Apps** with a custom portal-rendered dropdown matching the SSE theme across mobile and desktop (with tag counts, optional search, and active checkmarks).
+- **Light Mode Tag Contrast (`src/app/globals.css`, `src/components/studio/AppTagCombobox.tsx`):** Mapped `.text-indigo-200` and `.text-indigo-100` to `var(--accent-400)` in `globals.css` and updated `AppTagCombobox` selected pill and create button text styling so tags render crisply in Light Mode as well as Dark Mode.
+
+### Changed
+- Updated `package.json`, `package-lock.json`, and `/api/endpoints` version to `3.7.2`.
+
 ## [3.7.1] - 2026-12-12
 
 ### Added

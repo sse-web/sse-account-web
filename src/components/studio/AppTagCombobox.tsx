@@ -124,7 +124,7 @@ export function AppTagCombobox({
         <span className="flex min-w-0 items-center gap-2">
           <Tag className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
           {value.trim() ? (
-            <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-lg border border-indigo-500/35 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-200">
+            <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-300">
               <span className="truncate">{value.trim()}</span>
             </span>
           ) : (
@@ -174,7 +174,7 @@ export function AppTagCombobox({
               <button
                 type="button"
                 onClick={() => handleCreate(trimmedQuery)}
-                className="flex w-full items-center justify-between gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3 py-2 text-left text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3 py-2 text-left text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/25"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <Plus className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
@@ -205,7 +205,7 @@ export function AppTagCombobox({
                       onClick={() => selectTag(opt.name)}
                       className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition ${
                         active
-                          ? "bg-indigo-600/20 font-semibold text-white"
+                          ? "bg-indigo-600/20 font-bold text-indigo-300"
                           : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
                       }`}
                     >
