@@ -4,6 +4,8 @@ import { listSvgAssets } from "./svgs";
 
 export type EcosystemIconKind = "vault" | "tournament" | "nexus" | "store" | "app";
 
+export type AppGithubVisibility = "admins" | "roles" | "signed_in" | "public";
+
 export const MAX_LAUNCHER_APPS = 6;
 
 export interface AppTagSummary {
@@ -19,6 +21,8 @@ export interface SseEcosystemApp {
   href: string;
   domain: string;
   githubUrl: string | null;
+  githubVisibility: AppGithubVisibility;
+  githubAllowedRoles: string[];
   description: string;
   badge: string;
   icon: string | null;
@@ -43,6 +47,91 @@ export function normalizeAppSlug(input: string): string {
 export function normalizeAppTag(raw: unknown): string {
   if (typeof raw !== "string") return "";
   return raw.trim().replace(/\s+/g, " ").slice(0, 32);
+}
+
+const VALID_GITHUB_VISIBILITIES = new Set<AppGithubVisibility>([
+  "admins",
+  "roles",
+  "signed_in",
+  "public",
+]);
+
+export function normalizeGithubVisibility(raw: unknown): AppGithubVisibility {
+  const s = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  return VALID_GITHUB_VISIBILITIES.has(s as AppGithubVisibility)
+    ? (s as AppGithubVisibility)
+    : "admins";
+}
+
+export function normalizeGithubAllowedRoles(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const slug = String(item || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "_")
+      .slice(0, 48);
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+    out.push(slug);
+  }
+  return out;
+}
+
+export interface AppGithubViewer {
+  userId?: string | null;
+  role?: string | null;
+  roles?: string[];
+  isAdmin?: boolean;
+  isOwner?: boolean;
+  isHead?: boolean;
+}
+
+/**
+ * Server-side visibility gate for an app's GitHub repository URL.
+ * Defaults to `"admins"` (only Owner / Head / Admins can see it) unless
+ * configured otherwise in Apps Studio.
+ */
+export function canViewerSeeAppGithubUrl(
+  app: Pick<SseEcosystemApp, "githubUrl" | "githubVisibility" | "githubAllowedRoles">,
+  viewer: AppGithubViewer | null | undefined
+): boolean {
+  if (!app.githubUrl) return false;
+  if (app.githubVisibility === "public") return true;
+  if (!viewer || !viewer.userId) return false;
+  if (viewer.isOwner || viewer.isHead || viewer.isAdmin) return true;
+  if (app.githubVisibility === "signed_in") return true;
+
+  if (app.githubVisibility === "roles") {
+    const allowed = new Set(
+      (app.githubAllowedRoles || []).map((r) => r.trim().toLowerCase())
+    );
+    if (allowed.size === 0) return false;
+    const viewerRoles = new Set<string>();
+    if (viewer.role) viewerRoles.add(viewer.role.trim().toLowerCase());
+    for (const r of viewer.roles || []) {
+      if (r) viewerRoles.add(r.trim().toLowerCase());
+    }
+    for (const r of viewerRoles) {
+      if (allowed.has(r)) return true;
+    }
+  }
+
+  return false;
+}
+
+export function filterAppForViewer(
+  app: SseEcosystemApp,
+  viewer: AppGithubViewer | null | undefined
+): SseEcosystemApp {
+  if (canViewerSeeAppGithubUrl(app, viewer)) return app;
+  if (!app.githubUrl) return app;
+  return {
+    ...app,
+    githubUrl: null,
+  };
 }
 
 /**
@@ -172,6 +261,8 @@ function serializeAppDoc(doc: Document): SseEcosystemApp | null {
     githubUrl: normalizeGitHubRepoUrl(
       doc.githubUrl ?? doc.githubRepoUrl ?? doc.repoUrl
     ),
+    githubVisibility: normalizeGithubVisibility(doc.githubVisibility),
+    githubAllowedRoles: normalizeGithubAllowedRoles(doc.githubAllowedRoles),
     description:
       typeof doc.description === "string" && doc.description.trim()
         ? doc.description.trim()

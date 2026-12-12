@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getStrictAuthSession } from "@/lib/session";
 import { getAuthCollections } from "@/lib/mongodb";
-import { canAccessStudio } from "@/lib/roles";
+import { canAccessStudio, listAllRoles } from "@/lib/roles";
 import {
   collectAppTagsFromApps,
   getSseEcosystemApps,
@@ -10,6 +10,8 @@ import {
   MAX_LAUNCHER_APPS,
   normalizeAppSlug,
   normalizeAppTag,
+  normalizeGithubAllowedRoles,
+  normalizeGithubVisibility,
   normalizeGitHubRepoUrl,
 } from "@/lib/ecosystem-apps";
 
@@ -32,6 +34,15 @@ const createAppSchema = z.object({
     )
     .optional()
     .or(z.literal("")),
+  githubVisibility: z
+    .enum(["admins", "roles", "signed_in", "public"])
+    .optional()
+    .default("admins"),
+  githubAllowedRoles: z
+    .array(z.string().trim().min(1).max(48))
+    .max(25)
+    .optional()
+    .default([]),
   badge: z.string().trim().max(32).optional().default("SSE App"),
   description: z.string().trim().max(240).optional().default(""),
   icon: z.string().trim().url().optional().or(z.literal("")),
@@ -56,10 +67,18 @@ export async function GET() {
   if (!ctx || !canAccessStudio(ctx)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: NO_CACHE });
   }
-  const apps = await getSseEcosystemApps({ includeDisabled: true });
+  const [apps, allRoles] = await Promise.all([
+    getSseEcosystemApps({ includeDisabled: true }),
+    listAllRoles().catch(() => []),
+  ]);
   const availableTags = collectAppTagsFromApps(apps);
+  const availableRoles = allRoles.map((r) => ({
+    slug: r.slug,
+    name: r.name,
+    color: r.color,
+  }));
   return NextResponse.json(
-    { apps, availableTags, maxLauncherApps: MAX_LAUNCHER_APPS },
+    { apps, availableTags, availableRoles, maxLauncherApps: MAX_LAUNCHER_APPS },
     { status: 200, headers: NO_CACHE }
   );
 }
@@ -113,6 +132,10 @@ export async function POST(req: Request) {
     name: parsed.data.name,
     href: parsed.data.href.replace(/\/+$/, ""),
     githubUrl: normalizeGitHubRepoUrl(parsed.data.githubUrl),
+    githubVisibility: normalizeGithubVisibility(parsed.data.githubVisibility),
+    githubAllowedRoles: normalizeGithubAllowedRoles(
+      parsed.data.githubAllowedRoles
+    ),
     badge: normalizeAppTag(parsed.data.badge) || "SSE App",
     description: parsed.data.description || "",
     icon: parsed.data.icon || null,
@@ -179,6 +202,16 @@ export async function PATCH(req: Request) {
   if (parsed.data.href !== undefined) updates.href = parsed.data.href.replace(/\/+$/, "");
   if (parsed.data.githubUrl !== undefined) {
     updates.githubUrl = normalizeGitHubRepoUrl(parsed.data.githubUrl);
+  }
+  if (parsed.data.githubVisibility !== undefined) {
+    updates.githubVisibility = normalizeGithubVisibility(
+      parsed.data.githubVisibility
+    );
+  }
+  if (parsed.data.githubAllowedRoles !== undefined) {
+    updates.githubAllowedRoles = normalizeGithubAllowedRoles(
+      parsed.data.githubAllowedRoles
+    );
   }
   if (parsed.data.badge !== undefined) {
     updates.badge = normalizeAppTag(parsed.data.badge) || "SSE App";

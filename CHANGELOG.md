@@ -5,6 +5,20 @@ All notable changes to **SSE Accounts Web** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.3] - 2026-12-12
+
+### Added
+- **Role-Based GitHub URL Visibility (`src/lib/ecosystem-apps.ts`, `/api/apps`, `/api/admin/studio-apps`, `AppForm.tsx`, `src/app/page.tsx`):**
+  - Added per-app `githubVisibility` (`admins` default, `roles`, `signed_in`, `public`) and `githubAllowedRoles` controls in Studio → Apps so only authorized members (Admins/Head by default, or specific chosen roles) can view an app's GitHub repository URL.
+  - Enforced visibility strictly server-side in `GET /api/apps` (with `Cache-Control: private, no-store` and `Vary: Cookie`) and in `src/app/page.tsx` SSR so restricted GitHub URLs are never exposed to unauthorized visitors, and updated `/apps` to fetch with credentials and refresh on auth changes.
+
+### Fixed
+- **Studio Apps URL Wrapping & SVG Icons (`src/app/studio/apps/page.tsx`):** Replaced `break-all` on app website and GitHub URLs with single-line `truncate` flex layouts so long domains never wrap a trailing character onto a new line or misalign the external-link icon; added `app.iconSvg` rendering for custom SVG Studio icons and a visibility indicator badge on GitHub links.
+- **Cleaner `/apps` Cards (`src/app/apps/page.tsx`):** Removed the `Pinned` badge from `/apps` cards to give domain names proper breathing room on mobile, and added clear (`X`) buttons to search boxes on `/apps` and `/studio/apps`.
+
+### Changed
+- Updated `package.json`, `package-lock.json`, and `/api/endpoints` version to `3.7.3`.
+
 ## [3.7.2] - 2026-12-12
 
 ### Fixed

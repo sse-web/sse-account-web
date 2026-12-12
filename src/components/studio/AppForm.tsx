@@ -6,15 +6,57 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
+  Globe,
   Loader2,
+  Lock,
   Save,
+  Shield,
+  Users,
 } from "lucide-react";
 import { ColorPickerField } from "@/components/ColorPickerField";
 import { ScopeIcon } from "@/components/ScopeIcon";
 import { AppTagCombobox } from "@/components/studio/AppTagCombobox";
 import { SvgPickerCombobox } from "@/components/studio/SvgPickerCombobox";
 import { SCOPE_ICON_OPTIONS } from "@/lib/scope-constants";
-import type { AppTagSummary, SseEcosystemApp } from "@/lib/ecosystem-apps";
+import type {
+  AppGithubVisibility,
+  AppTagSummary,
+  SseEcosystemApp,
+} from "@/lib/ecosystem-apps";
+
+interface RoleOptionItem {
+  slug: string;
+  name: string;
+  color: string;
+}
+
+const GITHUB_VISIBILITY_OPTIONS: Array<{
+  value: AppGithubVisibility;
+  label: string;
+  hint: string;
+}> = [
+  {
+    value: "admins",
+    label: "Admins Only",
+    hint: "Only Owner, Head, and Admin accounts can see the GitHub URL.",
+  },
+  {
+    value: "roles",
+    label: "Specific Roles",
+    hint: "Admins plus users holding any of the selected roles below.",
+  },
+  {
+    value: "signed_in",
+    label: "Signed-In Users",
+    hint: "Any logged-in SSE account holder can view the GitHub link.",
+  },
+  {
+    value: "public",
+    label: "Public (Anyone)",
+    hint: "Visible to all visitors on /apps and the homepage.",
+  },
+];
 
 const APP_SWATCHES = [
   "#6366f1",
@@ -39,11 +81,15 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
   const [maxLauncherApps, setMaxLauncherApps] = useState(6);
   const [wasPinned, setWasPinned] = useState(false);
   const [availableTags, setAvailableTags] = useState<AppTagSummary[]>([]);
+  const [availableRoles, setAvailableRoles] = useState<RoleOptionItem[]>([]);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [href, setHref] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
+  const [githubVisibility, setGithubVisibility] =
+    useState<AppGithubVisibility>("admins");
+  const [githubAllowedRoles, setGithubAllowedRoles] = useState<string[]>([]);
   const [badge, setBadge] = useState("SSE App");
   const [description, setDescription] = useState("");
   const [svgSlug, setSvgSlug] = useState("globe");
@@ -68,6 +114,10 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
           (a) => a.enabled && a.showInLauncher
         ).length;
         setPinnedCount(currentPinned);
+
+        if (Array.isArray(d?.availableRoles)) {
+          setAvailableRoles(d.availableRoles as RoleOptionItem[]);
+        }
 
         if (Array.isArray(d?.availableTags)) {
           setAvailableTags(d.availableTags as AppTagSummary[]);
@@ -100,6 +150,8 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
           setSlug(found.slug);
           setHref(found.href);
           setGithubUrl(found.githubUrl || "");
+          setGithubVisibility(found.githubVisibility || "admins");
+          setGithubAllowedRoles(found.githubAllowedRoles || []);
           setBadge(found.badge || "SSE App");
           setDescription(found.description || "");
           setSvgSlug(found.svgSlug || "globe");
@@ -135,6 +187,9 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
                 name: name.trim(),
                 href: href.trim(),
                 githubUrl: githubUrl.trim(),
+                githubVisibility,
+                githubAllowedRoles:
+                  githubVisibility === "roles" ? githubAllowedRoles : [],
                 badge: badge.trim(),
                 description: description.trim(),
                 svgSlug: svgSlug.trim(),
@@ -149,6 +204,9 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
                 slug: slug.trim() || undefined,
                 href: href.trim(),
                 githubUrl: githubUrl.trim(),
+                githubVisibility,
+                githubAllowedRoles:
+                  githubVisibility === "roles" ? githubAllowedRoles : [],
                 badge: badge.trim(),
                 description: description.trim(),
                 svgSlug: svgSlug.trim(),
@@ -299,21 +357,114 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
               </div>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300">
-                GitHub Repository URL (optional)
-              </label>
-              <input
-                maxLength={300}
-                value={githubUrl}
-                onChange={(e) => setGithubUrl(e.target.value)}
-                placeholder="https://github.com/sse-web/sse-gitbox (or owner/repo)"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-white placeholder:font-sans placeholder:text-slate-500"
-              />
-              <p className="mt-1 text-[11px] text-slate-500">
-                Displayed as a repository button on the public /apps directory
-                and homepage.
-              </p>
+            <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/55 p-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-300">
+                  GitHub Repository URL (optional)
+                </label>
+                <input
+                  maxLength={300}
+                  value={githubUrl}
+                  onChange={(e) => setGithubUrl(e.target.value)}
+                  placeholder="https://github.com/sse-web/sse-gitbox (or owner/repo)"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-white placeholder:font-sans placeholder:text-slate-500"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-slate-300">
+                    Who can view this GitHub URL?
+                  </label>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    Enforced server-side
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {GITHUB_VISIBILITY_OPTIONS.map((opt) => {
+                    const active = githubVisibility === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setGithubVisibility(opt.value)}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-bold transition ${
+                          active
+                            ? "border-indigo-500 bg-indigo-500/20 text-indigo-300"
+                            : "border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-white"
+                        }`}
+                      >
+                        {opt.value === "admins" && (
+                          <Shield className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        {opt.value === "roles" && (
+                          <Lock className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        {opt.value === "signed_in" && (
+                          <Users className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        {opt.value === "public" && (
+                          <Globe className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span className="truncate">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <p className="text-[11px] text-slate-400">
+                  {
+                    GITHUB_VISIBILITY_OPTIONS.find(
+                      (o) => o.value === githubVisibility
+                    )?.hint
+                  }
+                </p>
+
+                {githubVisibility === "roles" && (
+                  <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950 p-3">
+                    <div className="text-[11px] font-semibold text-slate-300">
+                      Allowed Roles (Admins &amp; Head are always allowed):
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableRoles
+                        .filter((r) => r.slug !== "head" && r.slug !== "admin")
+                        .map((role) => {
+                          const selected = githubAllowedRoles.includes(
+                            role.slug
+                          );
+                          return (
+                            <button
+                              key={role.slug}
+                              type="button"
+                              onClick={() =>
+                                setGithubAllowedRoles((prev) =>
+                                  prev.includes(role.slug)
+                                    ? prev.filter((s) => s !== role.slug)
+                                    : [...prev, role.slug]
+                                )
+                              }
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                selected
+                                  ? "border-indigo-500 bg-indigo-500/20 text-indigo-300"
+                                  : "border-slate-800 bg-slate-900 text-slate-400 hover:text-white"
+                              }`}
+                            >
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{ backgroundColor: role.color }}
+                              />
+                              <span>{role.name}</span>
+                              {selected && (
+                                <Check className="h-3 w-3 text-indigo-400" />
+                              )}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div>
@@ -484,7 +635,16 @@ export function AppForm({ editSlug }: { editSlug?: string }) {
                 <svg className="h-3.5 w-3.5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
                 </svg>
-                <span className="truncate">GitHub Repo Linked</span>
+                <span className="truncate">
+                  GitHub ·{" "}
+                  {githubVisibility === "public"
+                    ? "Public"
+                    : githubVisibility === "signed_in"
+                      ? "Signed-in"
+                      : githubVisibility === "roles"
+                        ? `Roles (${githubAllowedRoles.length})`
+                        : "Admins Only"}
+                </span>
               </div>
             )}
           </div>

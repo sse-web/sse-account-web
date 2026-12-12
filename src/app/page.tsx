@@ -8,7 +8,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { getAuthCollections } from "@/lib/mongodb";
-import { getSseEcosystemApps } from "@/lib/ecosystem-apps";
+import {
+  filterAppForViewer,
+  getSseEcosystemApps,
+} from "@/lib/ecosystem-apps";
+import { getAuthSession } from "@/lib/session";
 import { SITE_SETTINGS } from "@/lib/site-settings";
 import { HomeHeroActions } from "@/components/HomeHeroActions";
 import { ScopeIcon } from "@/components/ScopeIcon";
@@ -46,10 +50,14 @@ async function getIdentityStats() {
 }
 
 export default async function HomePage() {
-  const [stats, ecosystemApps] = await Promise.all([
+  const [stats, rawEcosystemApps, viewer] = await Promise.all([
     getIdentityStats(),
     getSseEcosystemApps(),
+    getAuthSession().catch(() => null),
   ]);
+  const ecosystemApps = rawEcosystemApps.map((app) =>
+    filterAppForViewer(app, viewer)
+  );
 
   return (
     <div className="space-y-12">

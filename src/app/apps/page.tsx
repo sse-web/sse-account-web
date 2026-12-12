@@ -6,11 +6,12 @@ import {
   ArrowLeft,
   ArrowUpRight,
   LayoutGrid,
-  Pin,
   Search,
   Sparkles,
+  X,
 } from "lucide-react";
 import { SITE_SETTINGS } from "@/lib/site-settings";
+import { useAuth } from "@/components/AuthContext";
 import { AppTagFilterDropdown } from "@/components/AppTagFilterDropdown";
 import { ScopeIcon } from "@/components/ScopeIcon";
 import type { AppTagSummary, SseEcosystemApp } from "@/lib/ecosystem-apps";
@@ -90,6 +91,7 @@ function AppCardIcon({ app }: { app: SseEcosystemApp }) {
 }
 
 export default function PublicAppsPage() {
+  const { user, loading: authLoading } = useAuth();
   const [apps, setApps] = useState<SseEcosystemApp[]>([]);
   const [apiTags, setApiTags] = useState<AppTagSummary[]>([]);
   const [query, setQuery] = useState("");
@@ -97,14 +99,19 @@ export default function PublicAppsPage() {
   const [loading, setLoading] = useState(true);
   const [currentHost, setCurrentHost] = useState("");
 
+  const viewerKey = `${user?.userId || "guest"}:${(user?.roles || []).join(",")}`;
+
   useEffect(() => {
+    if (authLoading) return;
+    let cancelled = false;
     setCurrentHost(
       window.location.hostname.replace(/^www\./i, "").toLowerCase()
     );
-    setLoading(true);
-    fetch("/api/apps")
+    setLoading((prev) => (apps.length === 0 ? true : prev));
+    fetch("/api/apps", { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
+        if (cancelled) return;
         if (Array.isArray(d?.apps)) {
           setApps(d.apps);
         }
@@ -113,8 +120,14 @@ export default function PublicAppsPage() {
         }
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, viewerKey]);
 
   const tagOptions = useMemo(() => {
     if (apiTags.length > 0) return apiTags;
@@ -228,8 +241,18 @@ export default function PublicAppsPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search apps, tags, or domains..."
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-8 pr-8 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear app search"
+                  className="absolute right-2.5 top-2 rounded p-0.5 text-slate-400 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -305,20 +328,12 @@ export default function PublicAppsPage() {
                 </a>
 
                 <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-mono text-[11px] text-slate-500">
-                      {app.domain}
-                    </span>
-                    {app.showInLauncher && (
-                      <span
-                        title="Pinned in SSE App Launcher"
-                        className="inline-flex shrink-0 items-center gap-0.5 rounded bg-slate-950/80 px-1.5 py-0.5 text-[9px] font-bold text-slate-400"
-                      >
-                        <Pin className="h-2.5 w-2.5 text-indigo-400" />
-                        Pinned
-                      </span>
-                    )}
-                  </div>
+                  <span
+                    title={app.domain}
+                    className="min-w-0 truncate font-mono text-[11px] text-slate-500"
+                  >
+                    {app.domain}
+                  </span>
 
                   <div className="flex shrink-0 items-center gap-1.5">
                     {app.githubUrl && (

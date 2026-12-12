@@ -1,24 +1,38 @@
 import { NextResponse } from "next/server";
-import { getLauncherEcosystemApps } from "@/lib/ecosystem-apps";
+import {
+  filterAppForViewer,
+  getLauncherEcosystemApps,
+} from "@/lib/ecosystem-apps";
+import { getAuthSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const { launcherApps, allApps, availableTags, maxLauncherApps } =
-    await getLauncherEcosystemApps();
+  const [{ launcherApps, allApps, availableTags, maxLauncherApps }, viewer] =
+    await Promise.all([
+      getLauncherEcosystemApps(),
+      getAuthSession().catch(() => null),
+    ]);
+
+  const safeApps = allApps.map((app) => filterAppForViewer(app, viewer));
+  const safeLauncherApps = launcherApps.map((app) =>
+    filterAppForViewer(app, viewer)
+  );
+
   return NextResponse.json(
     {
-      apps: allApps,
-      launcherApps,
+      apps: safeApps,
+      launcherApps: safeLauncherApps,
       availableTags,
       maxLauncherApps,
-      totalApps: allApps.length,
+      totalApps: safeApps.length,
     },
     {
       status: 200,
       headers: {
-        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+        "Cache-Control": "private, no-store",
+        Vary: "Cookie",
       },
     }
   );
