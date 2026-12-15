@@ -166,9 +166,10 @@ function SelectAccountInner() {
         }
       }
 
-      // 2. Resume OAuth 2.1 authorization flow via Better Auth `/oauth2/continue`
-      //    `oauthProviderClient()` automatically attaches the signed `oauth_query`
-      //    from `window.location.search`.
+      // 2. Resume OAuth 2.1 authorization flow via Better Auth `/oauth2/continue`.
+      //    When `res.data.redirect` is true, `oauthProviderClient()` already initiates
+      //    navigation to `res.data.url`. Avoid calling `window.location.assign` immediately
+      //    on top of it so mobile Custom Tabs do not fire duplicate hits to the client callback.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const oauth2 = (authClient as any).oauth2;
       if (!oauth2?.continue) {
@@ -186,15 +187,25 @@ function SelectAccountInner() {
       }
 
       const nextUrl = res?.data?.url || res?.url;
+      const clientAutoRedirected = Boolean(res?.data?.redirect && res?.data?.url);
+
       if (typeof nextUrl === "string" && nextUrl) {
-        window.location.assign(nextUrl);
+        if (!clientAutoRedirected) {
+          window.location.replace(nextUrl);
+        } else {
+          window.setTimeout(() => {
+            if (window.location.pathname.startsWith("/oauth/select-account")) {
+              window.location.replace(nextUrl);
+            }
+          }, 700);
+        }
         return;
       }
 
-      // Fallback if client plugin didn't redirect automatically
+      // Fallback if response did not return a URL
       const rawSearch =
         typeof window !== "undefined" ? window.location.search : "";
-      window.location.assign(`/oauth/consent${rawSearch}`);
+      window.location.replace(`/oauth/consent${rawSearch}`);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not continue OAuth sign-in."

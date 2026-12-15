@@ -163,8 +163,17 @@ function ConsentInner() {
         setSubmitting(null);
         return;
       }
-      if (res?.data?.redirect && res?.data?.url) {
-        window.location.href = res.data.url;
+      const nextUrl = res?.data?.url || res?.url;
+      if (typeof nextUrl === "string" && nextUrl) {
+        if (!res?.data?.redirect) {
+          window.location.replace(nextUrl);
+        } else {
+          window.setTimeout(() => {
+            if (window.location.pathname.startsWith("/oauth/consent")) {
+              window.location.replace(nextUrl);
+            }
+          }, 700);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authorization failed.");
