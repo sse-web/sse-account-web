@@ -87,6 +87,10 @@ export async function POST(req: Request) {
   const { name, redirect_uris, scopes, skip_consent, public_client, uri, icon, description } =
     parsed.data;
 
+  // A custom app scheme (e.g. sse.world.connect://) means a mobile app:
+  // Better Auth only allows it for "native" clients, and apps can't keep a secret.
+  const isNativeApp = redirect_uris.some((u) => !/^https?:/i.test(u));
+
   const hdrs = await headers();
   try {
     const liveAuth = await getLiveAuth();
@@ -110,7 +114,8 @@ export async function POST(req: Request) {
             ? scopes
             : SITE_SETTINGS.oauth.defaultScopes
         ).join(" "),
-        token_endpoint_auth_method: public_client
+        application_type: isNativeApp ? "native" : "web",
+        token_endpoint_auth_method: public_client || isNativeApp
           ? "none"
           : "client_secret_basic",
         skip_consent,
@@ -137,12 +142,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, client: created }, { status: 201 });
   } catch (err) {
     console.error("Failed to create OAuth client:", err);
+    // Better Auth puts the reason in body.error_description, often with an empty message
+    const e = err as { body?: { error_description?: string; message?: string }; message?: string };
     return NextResponse.json(
       {
         error:
-          err instanceof Error
-            ? err.message
-            : "Failed to register OAuth client.",
+          e.body?.error_description ||
+          e.body?.message ||
+          e.message ||
+          "Failed to register OAuth client.",
       },
       { status: 500 }
     );
