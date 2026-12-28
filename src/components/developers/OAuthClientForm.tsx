@@ -60,6 +60,7 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
     "offline_access",
   ]);
   const [skipConsent, setSkipConsent] = useState(true);
+  const [publicClient, setPublicClient] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,6 +163,7 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
                 redirect_uris: uris,
                 scopes,
                 skip_consent: skipConsent,
+                public_client: publicClient,
               }
         ),
       });
@@ -230,8 +232,9 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
               Registered &ldquo;{createdCreds.name}&rdquo;
             </h2>
             <p className="text-xs text-slate-300">
-              Copy your Client Secret now — it is hashed in MongoDB and will not
-              be shown again.
+              {createdCreds.client_secret
+                ? "Copy your Client Secret now — it is hashed in MongoDB and will not be shown again."
+                : "Public client: there is no secret. Copy your Client ID."}
             </p>
           </div>
         </div>
@@ -429,6 +432,12 @@ export function OAuthClientForm({ editClientId }: { editClientId?: string }) {
           </label>
         </div>
 
+        {!isEdit && (
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+            <input type="checkbox" checked={publicClient} onChange={(e) => setPublicClient(e.target.checked)} />
+            Mobile or desktop app (public client, PKCE, no secret)
+          </label>
+        )}
         <div className="flex flex-wrap justify-end gap-2.5 pt-2">
           <Link
             href="/developers/oauth"
